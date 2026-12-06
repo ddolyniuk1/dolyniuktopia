@@ -224,10 +224,32 @@ export class VoiceController {
     this._lastTriggerAt = 0;
     this._lastTriggerSig = '';
     this._listeners = new Set();
+
+    // Local WASM Speech-to-Text state for browsers without native SpeechRecognition (e.g. Firefox)
+    this.canUseMicFallback = Boolean(
+      typeof navigator !== 'undefined' &&
+      navigator.mediaDevices?.getUserMedia &&
+      typeof Worker !== 'undefined' &&
+      (window.AudioContext || window.webkitAudioContext)
+    );
+    this._worker = null;
+    this._workerReady = false;
+    this._workerBusy = false;
+    this._workerReqId = 0;
+    this._mediaStream = null;
+    this._audioCtx = null;
+    this._scriptProc = null;
+    this._muteGain = null;
+  }
+
+  getEngineMode() {
+    if (this.SpeechRecognition) return 'native';
+    if (this.canUseMicFallback) return 'local-ai';
+    return 'unsupported';
   }
 
   isSupported() {
-    return Boolean(this.SpeechRecognition);
+    return Boolean(this.SpeechRecognition || this.canUseMicFallback);
   }
 
   subscribe(cb) {
@@ -240,6 +262,7 @@ export class VoiceController {
     return {
       enabled: this.enabled,
       supported: this.isSupported(),
+      mode: this.getEngineMode(),
       statusText: this.statusText,
       lastTranscript: this.lastTranscript,
       lastActionFeedback: this.lastActionFeedback
@@ -251,16 +274,18 @@ export class VoiceController {
     for (const cb of this._listeners) cb(state);
   }
 
-  _setFeedback(transcript, actionMsg = '') {
+  _setFeedback(transcript, actionMsg = '', autoClearMs = 2400) {
     this.lastTranscript = transcript;
     this.lastActionFeedback = actionMsg;
     this._notify();
     if (this._feedbackTimer) window.clearTimeout(this._feedbackTimer);
-    this._feedbackTimer = window.setTimeout(() => {
-      this.lastTranscript = '';
-      this.lastActionFeedback = '';
-      this._notify();
-    }, 2400);
+    if (autoClearMs > 0) {
+      this._feedbackTimer = window.setTimeout(() => {
+        this.lastTranscript = '';
+        this.lastActionFeedback = '';
+        this._notify();
+      }, autoClearMs);
+    }
   }
 
   toggle() {
@@ -273,9 +298,9 @@ export class VoiceController {
 
   start() {
     if (!this.isSupported()) {
-      this.statusText = 'Chrome/Edge Only';
-      this._setFeedback('', '🎤 Voice commands need Chrome or Edge!');
-      this.audio.speak('Voice commands work in Chrome or Edge on localhost or HTTPS!', { interrupt: true });
+      this.statusText = 'Unsupported';
+      this._setFeedback('', '🎤 Microphone speech is not supported in this browser!');
+      this.audio.speak('Microphone speech is not supported in this browser!', { interrupt: true });
       return false;
     }
     if (typeof window !== 'undefined' && !window.isSecureContext && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
@@ -285,14 +310,18 @@ export class VoiceController {
       return false;
     }
 
-    if (this.enabled && this.recognition) return true;
+    if (this.enabled) return true;
     this._manualStop = false;
     this.enabled = true;
-    this.statusText = 'Listening...';
-    this._notify();
 
-    this._createAndStartRecognition();
-    this._setFeedback('', '🎤 Listening! Say a number, letter, island, or "play"!');
+    if (this.SpeechRecognition) {
+      this.statusText = 'Listening...';
+      this._notify();
+      this._createAndStartRecognition();
+      this._setFeedback('', '🎤 Listening! Say a number, letter, island, or "play"!');
+    } else {
+      this._startLocalSpeechAI();
+    }
     return true;
   }
 
@@ -312,7 +341,244 @@ export class VoiceController {
       }
       this.recognition = null;
     }
+    this._teardownLocalAudioPipeline();
     this._notify();
+  }
+
+  _ensureSpeechWorker() {
+    if (this._worker) return this._worker;
+    const worker = new Worker(new URL('./speechWorker.js', import.meta.url), { type: 'module' });
+    worker.onmessage = (event) => {
+      const msg = event.data || {};
+      if (msg.type === 'progress') {
+        if (this.enabled && !this._workerReady) {
+          this.statusText = `Loading ${msg.progress}%`;
+          this._setFeedback('', `🎤 Loading Firefox Voice AI (${msg.progress}%)…`, 0);
+        }
+      } else if (msg.type === 'ready') {
+        this._workerReady = true;
+        if (this.enabled) {
+          this.statusText = 'Listening...';
+          this._setFeedback('', '🎤 Voice AI Ready! Say a number, letter, island, or "play"!');
+        }
+      } else if (msg.type === 'transcript') {
+        this._workerBusy = false;
+        if (!this.enabled) return;
+        const text = (msg.text || '').trim();
+        if (!text) {
+          this._setFeedback('', '🎤 Didn’t catch that — try again!');
+          return;
+        }
+        const matched = this.processTranscript(text, { isFinal: true, fromMic: true });
+        if (!matched) {
+          this._setFeedback(text, '');
+        }
+      } else if (msg.type === 'error') {
+        this._workerBusy = false;
+        if (this.enabled && !this._workerReady) {
+          this.stop('AI Load Failed');
+          this._setFeedback('', `🎤 Voice AI could not load (${msg.error || 'network error'}).`);
+        }
+      }
+    };
+    worker.onerror = (err) => {
+      this._workerBusy = false;
+      if (this.enabled && !this._workerReady) {
+        this.stop('AI Worker Error');
+        this._setFeedback('', `🎤 Voice AI worker error: ${err?.message || 'failed'}`);
+      }
+    };
+    this._worker = worker;
+    worker.postMessage({ type: 'init' });
+    return worker;
+  }
+
+  async _startLocalSpeechAI() {
+    this.statusText = this._workerReady ? 'Listening...' : 'Loading AI...';
+    this._setFeedback('', this._workerReady ? '🎤 Starting microphone…' : '🎤 Starting Firefox Voice AI (first load ~27MB)…', 0);
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: false,
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+          channelCount: 1
+        }
+      });
+      if (!this.enabled || this._manualStop) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      this._mediaStream = stream;
+      this._ensureSpeechWorker();
+      this._attachLocalAudioPipeline(stream);
+      if (this._workerReady) {
+        this.statusText = 'Listening...';
+        this._setFeedback('', '🎤 Listening! Speak aloud to play!');
+      }
+    } catch (err) {
+      this.stop('Mic Blocked');
+      this._setFeedback('', `🎤 Microphone access blocked or missing (${err?.name || 'Error'}).`);
+    }
+  }
+
+  _resampleTo16k(samples, srcRate) {
+    if (srcRate === 16000) return samples;
+    const ratio = srcRate / 16000;
+    const outLen = Math.max(1, Math.round(samples.length / ratio));
+    const out = new Float32Array(outLen);
+    for (let i = 0; i < outLen; i++) {
+      const pos = i * ratio;
+      const idx = Math.floor(pos);
+      const frac = pos - idx;
+      const s0 = samples[idx] || 0;
+      const s1 = samples[Math.min(idx + 1, samples.length - 1)] || s0;
+      out[i] = s0 + (s1 - s0) * frac;
+    }
+    return out;
+  }
+
+  _attachLocalAudioPipeline(stream) {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AudioCtx();
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+
+    const source = ctx.createMediaStreamSource(stream);
+    const proc = ctx.createScriptProcessor(2048, 1, 1);
+    const muteGain = ctx.createGain();
+    muteGain.gain.value = 0;
+
+    const chunkMs = (2048 / ctx.sampleRate) * 1000;
+    const preRoll = [];
+    const maxPreRoll = Math.max(4, Math.round(320 / chunkMs));
+    let speechChunks = [];
+    let inSpeech = false;
+    let silenceMs = 0;
+    let utteranceMs = 0;
+    let noiseFloor = 0.008;
+
+    proc.onaudioprocess = (ev) => {
+      if (!this.enabled || !this._workerReady) return;
+      if (this.audio && this.audio.isSpeakingNow()) {
+        inSpeech = false;
+        speechChunks = [];
+        silenceMs = 0;
+        utteranceMs = 0;
+        return;
+      }
+
+      const input = ev.inputBuffer.getChannelData(0);
+      let sumSq = 0;
+      let peak = 0;
+      for (let i = 0; i < input.length; i++) {
+        const v = input[i];
+        sumSq += v * v;
+        const av = v < 0 ? -v : v;
+        if (av > peak) peak = av;
+      }
+      const rms = Math.sqrt(sumSq / input.length);
+      const copy = new Float32Array(input);
+
+      if (!inSpeech) {
+        noiseFloor = noiseFloor * 0.96 + Math.min(rms, 0.04) * 0.04;
+        preRoll.push(copy);
+        if (preRoll.length > maxPreRoll) preRoll.shift();
+
+        const triggerThreshold = Math.max(0.015, noiseFloor * 2.8);
+        if (rms > triggerThreshold && peak > 0.03) {
+          inSpeech = true;
+          speechChunks = [...preRoll];
+          preRoll.length = 0;
+          silenceMs = 0;
+          utteranceMs = speechChunks.length * chunkMs;
+          this._setFeedback('', '🎤 Hearing you…', 0);
+        }
+      } else {
+        speechChunks.push(copy);
+        utteranceMs += chunkMs;
+
+        const silenceThreshold = Math.max(0.011, noiseFloor * 2.0);
+        if (rms < silenceThreshold) {
+          silenceMs += chunkMs;
+        } else {
+          silenceMs = 0;
+        }
+
+        if (silenceMs >= 460 || utteranceMs >= 4000) {
+          const totalSamples = speechChunks.reduce((acc, c) => acc + c.length, 0);
+          const merged = new Float32Array(totalSamples);
+          let off = 0;
+          for (const c of speechChunks) {
+            merged.set(c, off);
+            off += c.length;
+          }
+          const pcm16k = this._resampleTo16k(merged, ctx.sampleRate);
+
+          inSpeech = false;
+          speechChunks = [];
+          silenceMs = 0;
+          utteranceMs = 0;
+
+          if (pcm16k.length >= 2400 && !this._workerBusy && this._worker) {
+            this._workerBusy = true;
+            this._setFeedback('', '🎤 Thinking…', 0);
+            this._worker.postMessage(
+              { type: 'transcribe', id: ++this._workerReqId, audio: pcm16k },
+              [pcm16k.buffer]
+            );
+          }
+        }
+      }
+    };
+
+    source.connect(proc);
+    proc.connect(muteGain);
+    muteGain.connect(ctx.destination);
+
+    this._audioCtx = ctx;
+    this._scriptProc = proc;
+    this._muteGain = muteGain;
+  }
+
+  _teardownLocalAudioPipeline() {
+    this._workerBusy = false;
+    if (this._scriptProc) {
+      try {
+        this._scriptProc.onaudioprocess = null;
+        this._scriptProc.disconnect();
+      } catch {
+        // Ignore
+      }
+      this._scriptProc = null;
+    }
+    if (this._muteGain) {
+      try {
+        this._muteGain.disconnect();
+      } catch {
+        // Ignore
+      }
+      this._muteGain = null;
+    }
+    if (this._audioCtx) {
+      try {
+        this._audioCtx.close();
+      } catch {
+        // Ignore
+      }
+      this._audioCtx = null;
+    }
+    if (this._mediaStream) {
+      try {
+        this._mediaStream.getTracks().forEach((t) => t.stop());
+      } catch {
+        // Ignore
+      }
+      this._mediaStream = null;
+    }
   }
 
   _createAndStartRecognition() {

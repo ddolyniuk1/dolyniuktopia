@@ -231,7 +231,11 @@ export class GameHUD {
     this.voice = voice;
     voice.subscribe((state) => {
       this.micBtn.classList.toggle('listening', state.enabled);
-      this.micBtn.textContent = state.enabled ? '🎤 Listening' : '🎤 Voice';
+      this.micBtn.textContent = state.enabled
+        ? state.statusText.startsWith('Loading')
+          ? `🎤 ${state.statusText}`
+          : '🎤 Listening'
+        : '🎤 Voice';
       const msg = state.lastActionFeedback || (state.lastTranscript ? `🎤 "${state.lastTranscript}"` : '');
       if (msg) {
         this.voicePill.textContent = msg;

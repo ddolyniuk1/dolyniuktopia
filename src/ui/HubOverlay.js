@@ -333,7 +333,11 @@ export class HubOverlay {
     this.voice = voice;
     voice.subscribe((state) => {
       this.hubMicBtn.classList.toggle('listening', state.enabled);
-      this.hubMicBtn.textContent = state.enabled ? '🎤 Listening' : '🎤 Voice';
+      this.hubMicBtn.textContent = state.enabled
+        ? state.statusText.startsWith('Loading')
+          ? `🎤 ${state.statusText}`
+          : '🎤 Listening'
+        : '🎤 Voice';
       const msg = state.lastActionFeedback || (state.lastTranscript ? `🎤 "${state.lastTranscript}"` : '');
       if (msg) {
         this.voicePill.textContent = msg;
