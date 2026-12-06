@@ -166,8 +166,11 @@ export class PhysicsShapeBalanceGame extends MiniGame {
     this.group.add(this.dropLine);
 
     this._dom = ctx.engine.renderer.domElement;
+    this._touchAiming = false;
     this._onPointerMove = (ev) => {
       if (this.locked || !this.currentPieceType) return;
+      if (ev.pointerType === 'touch' && !this._touchAiming) return;
+      if (ev.pointerType === 'touch') ev.preventDefault();
       const pt = projectPointerToZ0(ev.clientX, ev.clientY, this._dom, this.ctx.camera);
       if (pt) {
         this.aimX = Math.max(-5.2, Math.min(5.2, pt.x));
@@ -182,6 +185,21 @@ export class PhysicsShapeBalanceGame extends MiniGame {
       const pt = projectPointerToZ0(ev.clientX, ev.clientY, this._dom, this.ctx.camera);
       if (pt && Math.abs(pt.x) <= 6.2 && pt.y >= 0.4 && pt.y <= 8.6) {
         this.aimX = Math.max(-5.2, Math.min(5.2, pt.x));
+        if (ev.pointerType === 'touch') {
+          // On phones: drag finger horizontally to aim, release to drop!
+          ev.preventDefault();
+          this._touchAiming = true;
+        } else {
+          this._dropCurrentPiece();
+        }
+      }
+    };
+    this._onPointerUp = (ev) => {
+      if (!this._touchAiming) return;
+      this._touchAiming = false;
+      if (!this.locked && this.currentPieceType && this.dropCooldown <= 0) {
+        const pt = projectPointerToZ0(ev.clientX, ev.clientY, this._dom, this.ctx.camera);
+        if (pt) this.aimX = Math.max(-5.2, Math.min(5.2, pt.x));
         this._dropCurrentPiece();
       }
     };
@@ -191,6 +209,8 @@ export class PhysicsShapeBalanceGame extends MiniGame {
 
     this._dom.addEventListener('pointermove', this._onPointerMove);
     this._dom.addEventListener('pointerdown', this._onPointerDown);
+    window.addEventListener('pointerup', this._onPointerUp);
+    window.addEventListener('pointercancel', () => { this._touchAiming = false; });
     this._dom.addEventListener('contextmenu', this._onContextMenu);
 
     this.world.onCollision = (_a, _b, speed) => {
@@ -206,6 +226,7 @@ export class PhysicsShapeBalanceGame extends MiniGame {
       if (this._onPointerDown) this._dom.removeEventListener('pointerdown', this._onPointerDown);
       if (this._onContextMenu) this._dom.removeEventListener('contextmenu', this._onContextMenu);
     }
+    if (this._onPointerUp) window.removeEventListener('pointerup', this._onPointerUp);
   }
 
   onKeyDown(code) {

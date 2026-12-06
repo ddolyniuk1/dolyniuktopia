@@ -437,18 +437,21 @@ export class PhysicsMarbleRampGame extends MiniGame {
     const pt = projectPointerToZ0(ev.clientX, ev.clientY, this._dom, this.ctx.camera);
     if (!pt) return;
 
+    const touchBoost = ev.pointerType === 'touch' ? 1.35 : 1.0;
     let best = null;
     let bestD = Infinity;
     for (const p of this.pieces) {
       const d = Math.hypot(pt.x - p.body.x, pt.y - p.body.y);
-      if (d <= p.pickRadius && d < bestD) {
+      if (d <= p.pickRadius * touchBoost && d < bestD) {
         best = p;
         bestD = d;
       }
     }
     if (best) {
+      ev.preventDefault();
       this._selectPiece(best);
       this.draggingPiece = best;
+      this._dragPointerId = ev.pointerId;
       this.dragOffset.x = best.body.x - pt.x;
       this.dragOffset.y = best.body.y - pt.y;
       this.ctx.audio.playClick();
@@ -457,6 +460,8 @@ export class PhysicsMarbleRampGame extends MiniGame {
 
   _handlePointerMove(ev) {
     if (!this.draggingPiece || this.running || this.locked) return;
+    if (this._dragPointerId !== undefined && ev.pointerId !== this._dragPointerId) return;
+    ev.preventDefault();
     const pt = projectPointerToZ0(ev.clientX, ev.clientY, this._dom, this.ctx.camera);
     if (!pt) return;
     const nx = Math.max(-8.0, Math.min(8.0, pt.x + this.dragOffset.x));

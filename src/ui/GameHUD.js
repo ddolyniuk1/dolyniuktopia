@@ -8,8 +8,9 @@
  * - Victory celebration modal
  */
 export class GameHUD {
-  constructor({ audio, onGoHome }) {
+  constructor({ audio, engine = null, onGoHome }) {
     this.audio = audio;
+    this.engine = engine;
     this.onGoHome = onGoHome;
     this._flashTimer = null;
 
@@ -25,6 +26,14 @@ export class GameHUD {
             <span class="split-score left-score">⭐ 0</span>
           </div>
           <div class="split-sub left-sub"></div>
+          <div class="split-touch-pad p1-pad">
+            <button class="pad-btn" data-key="KeyW" type="button">▲</button>
+            <div class="pad-mid-row">
+              <button class="pad-btn" data-key="KeyA" type="button">◄</button>
+              <button class="pad-btn" data-key="KeyS" type="button">▼</button>
+              <button class="pad-btn" data-key="KeyD" type="button">►</button>
+            </div>
+          </div>
         </div>
         <div class="split-side right">
           <div class="split-player-badge p2">
@@ -33,10 +42,18 @@ export class GameHUD {
             <span class="split-score right-score">⭐ 0</span>
           </div>
           <div class="split-sub right-sub"></div>
+          <div class="split-touch-pad p2-pad">
+            <button class="pad-btn" data-key="ArrowUp" type="button">▲</button>
+            <div class="pad-mid-row">
+              <button class="pad-btn" data-key="ArrowLeft" type="button">◄</button>
+              <button class="pad-btn" data-key="ArrowDown" type="button">▼</button>
+              <button class="pad-btn" data-key="ArrowRight" type="button">►</button>
+            </div>
+          </div>
         </div>
       </div>
       <div class="hud-top">
-        <button class="big-pill-btn home-btn" type="button" aria-label="Back to Hub">🏠 Games</button>
+        <button class="big-pill-btn home-btn" type="button" aria-label="Back to Hub">🏠 <span class="btn-label">Games</span></button>
         <div class="hud-center-meta">
           <div class="game-badge-title"></div>
           <div class="round-stars" aria-label="Round Progress"></div>
@@ -46,8 +63,8 @@ export class GameHUD {
             <button class="big-pill-btn hud-music-btn" type="button" aria-label="Toggle Ambient Music" title="Toggle Ambient Music">🎶</button>
             <button class="big-pill-btn hud-music-next-btn" type="button" aria-label="Next Ambient Track" title="Switch Ambient Soundscape">⏭️</button>
           </div>
-          <button class="big-pill-btn mic-btn" type="button" aria-label="Toggle Voice Commands">🎤 Voice</button>
-          <button class="big-pill-btn repeat-btn" type="button" aria-label="Hear Again">🔊 Hear Again</button>
+          <button class="big-pill-btn mic-btn" type="button" aria-label="Toggle Voice Commands">🎤 <span class="btn-label">Voice</span></button>
+          <button class="big-pill-btn repeat-btn" type="button" aria-label="Hear Again">🔊 <span class="btn-label">Hear</span></button>
         </div>
       </div>
       <div class="hud-prompt-wrap">
@@ -113,6 +130,25 @@ export class GameHUD {
     this.promptEl.addEventListener('click', () => {
       this.audio.playClick();
       this.audio.repeatLast();
+    });
+
+    // Bind touch split-screen D-pads to Engine virtual keys
+    this.root.querySelectorAll('.split-touch-pad .pad-btn').forEach((btn) => {
+      const code = btn.dataset.key;
+      const press = (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        btn.classList.add('pressed');
+        if (this.engine) this.engine.setVirtualKey(code, true);
+      };
+      const release = () => {
+        btn.classList.remove('pressed');
+        if (this.engine) this.engine.setVirtualKey(code, false);
+      };
+      btn.addEventListener('pointerdown', press);
+      btn.addEventListener('pointerup', release);
+      btn.addEventListener('pointerleave', release);
+      btn.addEventListener('pointercancel', release);
     });
 
     // Victory Modal

@@ -13,21 +13,29 @@ export const MeshFactory = {
       border = '#fbbf24',
       emoji = '',
       subtext = '',
-      size = 512,
+      size = 384,
       aspectRatio = 1
     } = {}
   ) {
+    const isSmallScreen = typeof window !== 'undefined' && Math.min(window.innerWidth || 1024, window.innerHeight || 768) <= 820;
+    const effectiveSize = isSmallScreen ? Math.min(size, 256) : Math.min(size, 384);
     const ratio = Math.max(0.45, Math.min(4.5, aspectRatio));
-    const h = size;
-    const w = Math.round(size * ratio);
+    const h = effectiveSize;
+    const w = Math.round(effectiveSize * ratio);
 
     const canvas = document.createElement('canvas');
     canvas.width = w;
     canvas.height = h;
     const ctx = canvas.getContext('2d');
 
-    // Background
+    // Subtle rich vertical glossy gradient background
     ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+    const sheen = ctx.createLinearGradient(0, 0, 0, h);
+    sheen.addColorStop(0, 'rgba(255, 255, 255, 0.16)');
+    sheen.addColorStop(0.45, 'rgba(255, 255, 255, 0.03)');
+    sheen.addColorStop(1, 'rgba(0, 0, 0, 0.22)');
+    ctx.fillStyle = sheen;
     ctx.fillRect(0, 0, w, h);
 
     // Chunky high-contrast border
@@ -149,7 +157,7 @@ export const MeshFactory = {
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 8;
+    tex.anisotropy = 4;
     tex.minFilter = THREE.LinearMipmapLinearFilter;
     tex.magFilter = THREE.LinearFilter;
     tex.needsUpdate = true;
@@ -179,7 +187,7 @@ export const MeshFactory = {
       border,
       emoji,
       subtext,
-      size: 512,
+      size: 384,
       aspectRatio: width / Math.max(0.1, height)
     });
     const sideMat = new THREE.MeshStandardMaterial({ color, metalness, roughness });

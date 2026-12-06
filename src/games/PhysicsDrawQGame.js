@@ -541,13 +541,17 @@ export class PhysicsDrawQGame extends MiniGame {
     const pt = projectPointerToZ0(ev.clientX, ev.clientY, this._dom, this.ctx.camera);
     if (!pt) return;
     if (pt.x < -8.8 || pt.x > 8.8 || pt.y < 0.4 || pt.y > 8.9) return;
+    ev.preventDefault();
     this.drawing = true;
+    this._drawPointerId = ev.pointerId;
     this.strokePoints = [pt];
     this._rebuildPreview();
   }
 
   _handlePointerMove(ev) {
     if (!this.drawing || this.locked || this._disposed) return;
+    if (this._drawPointerId !== undefined && ev.pointerId !== this._drawPointerId) return;
+    ev.preventDefault();
     const pt = projectPointerToZ0(ev.clientX, ev.clientY, this._dom, this.ctx.camera);
     if (!pt) return;
     const cx = Math.max(-8.7, Math.min(8.7, pt.x));

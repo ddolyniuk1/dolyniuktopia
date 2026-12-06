@@ -29,13 +29,31 @@ function makeEnvState(src = DEFAULT_ENV) {
   };
 }
 
+function detectMobileDevice() {
+  if (typeof window === 'undefined') return false;
+  const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  const narrow = Math.min(window.innerWidth || 1024, window.innerHeight || 768) <= 640;
+  const uaMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+  return Boolean(coarse || uaMobile || narrow);
+}
+
 /**
- * Shared Three.js rendering engine, blended shader skybox, atmospheric lighting/weather,
- * damped camera controller, touch-friendly raycaster, and tween system.
+ * Shared Three.js rendering engine:
+ * - Blended procedural skybox with drifting clouds, aurora, sun/moon corona, & PMREM reflections
+ * - Adaptive mobile-friendly quality profiles & dynamic resolution scaling
+ * - Responsive portrait/landscape camera auto-framing so all 33 games fit cleanly on phones
+ * - Camera-following crisp directional shadow frustum
+ * - Throttled hover raycasting, virtual touch keys, screen shake, and tween system
  */
 export class Engine {
-  constructor(container) {
+  constructor(container, { progress = null } = {}) {
     this.container = container;
+    this.progress = progress;
+    this.isMobile = detectMobileDevice();
+    this.isTouchDevice =
+      typeof window !== 'undefined' &&
+      ('ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0 || this.isMobile);
+
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(DEFAULT_ENV.skyTop);
     this.scene.fog = new THREE.FogExp2(DEFAULT_ENV.fogColor, DEFAULT_ENV.fogDensity);
@@ -45,26 +63,43 @@ export class Engine {
     this._viewWidth = width;
     this._viewHeight = height;
     this.splitScreen = null;
+    this.baseFov = 46;
 
-    this.camera = new THREE.PerspectiveCamera(46, width / height, 0.1, 260);
+    this.camera = new THREE.PerspectiveCamera(this.baseFov, width / Math.max(1, height), 0.1, 260);
     this.camera.position.set(0, 6.5, 14.5);
 
+    this.qualityMode = progress ? progress.get('graphicsQuality', 'auto') : 'auto';
+    this._adaptiveDprScale = 1.0;
+    this._fpsAccum = 0;
+    this._fpsFrames = 0;
+    this._lowFpsStreak = 0;
+    this._qualityListeners = new Set();
+
+    const tier = this.getEffectiveQualityTier();
     this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      powerPreference: 'high-performance'
+      antialias: tier !== 'lite',
+      powerPreference: 'high-performance',
+      alpha: false
     });
     this.renderer.setSize(width, height);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.enabled = tier !== 'lite';
+    this.renderer.shadowMap.type = tier === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = DEFAULT_ENV.exposure;
+    this.renderer.domElement.style.touchAction = 'none';
+    this._applyPixelRatio();
     container.appendChild(this.renderer.domElement);
 
-    // Camera damping targets
+    // Camera damping targets & scratch vectors (zero per-frame allocations)
     this._camTargetPos = new THREE.Vector3(0, 6.5, 14.5);
     this._camTargetLook = new THREE.Vector3(0, 1.4, 0);
     this._camCurrentLook = new THREE.Vector3(0, 1.4, 0);
+    this._camBasePos = new THREE.Vector3(0, 6.5, 14.5);
+    this._tmpOffset = new THREE.Vector3();
+    this._tmpTargetPos = new THREE.Vector3();
+    this._shakeIntensity = 0;
+    this._shakeDuration = 0;
+    this._shakeAge = 0;
 
     // Smoothly blended skybox & lighting states
     this._envCurrent = makeEnvState(DEFAULT_ENV);
@@ -78,23 +113,132 @@ export class Engine {
     this.pointer = new THREE.Vector2(-99, -99);
     this.interactives = [];
     this.hoveredEntry = null;
+    this._hoverDirty = false;
 
-    // Tweens, keyboard & update hooks
+    // Tweens, keyboard, virtual touch keys & update hooks
     this.tweens = [];
     this.updateHooks = new Set();
     this.keysDown = new Set();
+    this.virtualKeysDown = new Set();
+    this.virtualStick = { x: 0, z: 0 };
     this._keyDownHooks = new Set();
     this.clock = new THREE.Clock();
     this.elapsed = 0;
     this._rafId = null;
+    this._paused = false;
 
+    this._setupEnvironmentReflection();
     this._setupAtmosphere();
+    this._applyResponsiveCameraProjection();
     this._applyEnvironmentState();
     this._bindEvents();
   }
 
+  getEffectiveQualityTier() {
+    if (this.qualityMode === 'high' || this.qualityMode === 'balanced' || this.qualityMode === 'lite') {
+      return this.qualityMode;
+    }
+    // Auto tier: Balanced on mobile phones for silky 60fps, High on desktop
+    const cores = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4;
+    if (this.isMobile) {
+      return cores <= 4 ? 'balanced' : 'balanced';
+    }
+    return cores <= 2 ? 'balanced' : 'high';
+  }
+
+  getParticleScale() {
+    const tier = this.getEffectiveQualityTier();
+    return tier === 'high' ? 1.0 : tier === 'balanced' ? 0.58 : 0.32;
+  }
+
+  setQualityMode(mode) {
+    const valid = ['auto', 'high', 'balanced', 'lite'].includes(mode) ? mode : 'auto';
+    this.qualityMode = valid;
+    this._adaptiveDprScale = 1.0;
+    if (this.progress) this.progress.set('graphicsQuality', valid);
+
+    const tier = this.getEffectiveQualityTier();
+    this.renderer.shadowMap.enabled = tier !== 'lite';
+    this.renderer.shadowMap.type = tier === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    if (this.dirLight) {
+      this.dirLight.castShadow = tier !== 'lite';
+      const sz = tier === 'high' ? 1024 : 512;
+      if (this.dirLight.shadow.mapSize.width !== sz) {
+        this.dirLight.shadow.mapSize.set(sz, sz);
+        if (this.dirLight.shadow.map) {
+          this.dirLight.shadow.map.dispose();
+          this.dirLight.shadow.map = null;
+        }
+      }
+    }
+    this._applyPixelRatio();
+    for (const fn of this._qualityListeners) fn(tier, valid);
+  }
+
+  onQualityChange(fn) {
+    this._qualityListeners.add(fn);
+    return () => this._qualityListeners.delete(fn);
+  }
+
+  _applyPixelRatio() {
+    const nativeDpr = window.devicePixelRatio || 1;
+    const tier = this.getEffectiveQualityTier();
+    const maxCap = tier === 'high' ? 2.0 : tier === 'balanced' ? 1.5 : 1.1;
+    const dpr = Math.max(0.85, Math.min(nativeDpr, maxCap) * this._adaptiveDprScale);
+    this.renderer.setPixelRatio(dpr);
+  }
+
+  /**
+   * Builds a tiny 1-shot procedural sky/studio PMREM reflection map so metallic & glossy
+   * materials (cruisers, badges, ice, shapes, coins, marbles) sparkle across all 33 games!
+   */
+  _setupEnvironmentReflection() {
+    try {
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      const envScene = new THREE.Scene();
+
+      const skyGeo = new THREE.SphereGeometry(20, 16, 12);
+      const skyMat = new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        vertexShader: `
+          varying vec3 vPos;
+          void main() {
+            vPos = normalize(position);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          varying vec3 vPos;
+          void main() {
+            float y = vPos.y;
+            vec3 top = vec3(0.38, 0.58, 0.96);
+            vec3 horizon = vec3(0.95, 0.92, 0.85);
+            vec3 bottom = vec3(0.16, 0.22, 0.38);
+            vec3 col = y >= 0.0 ? mix(horizon, top, pow(y, 0.6)) : mix(horizon, bottom, pow(-y, 0.7));
+            // Subtle warm key light reflection lobe
+            float sun = max(dot(vPos, normalize(vec3(0.5, 0.65, 0.5))), 0.0);
+            col += vec3(1.0, 0.96, 0.82) * pow(sun, 10.0) * 0.85;
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `
+      });
+      envScene.add(new THREE.Mesh(skyGeo, skyMat));
+
+      const rt = pmrem.fromScene(envScene, 0.04);
+      this.scene.environment = rt.texture;
+      if ('environmentIntensity' in this.scene) {
+        this.scene.environmentIntensity = 0.65;
+      }
+      skyGeo.dispose();
+      skyMat.dispose();
+      pmrem.dispose();
+    } catch {
+      // Safe fallback if PMREM is unavailable on an older WebGL driver
+    }
+  }
+
   _setupAtmosphere() {
-    // Smooth gradient shader skybox (Zenith -> Horizon -> Nadir + Aurora + Sun/Moon Halo)
+    // Smooth gradient shader skybox (Zenith -> Horizon -> Nadir + Aurora + Drifting Clouds + Sun/Moon Halo)
     this.skyUniforms = {
       uSkyTop: { value: this._envCurrent.skyTop.clone() },
       uSkyHorizon: { value: this._envCurrent.skyHorizon.clone() },
@@ -136,11 +280,25 @@ export class Engine {
           float h = dir.y;
           vec3 col;
           if (h >= 0.0) {
-            float t = pow(clamp(h, 0.0, 1.0), 0.56);
+            float t = pow(clamp(h, 0.0, 1.0), 0.54);
             col = mix(uSkyHorizon, uSkyTop, t);
+            // Warm atmospheric horizon band glow
+            float horizonGlow = exp(-h * 7.5) * 0.16;
+            col += uSkyHorizon * horizonGlow;
           } else {
             float b = pow(clamp(-h * 2.2, 0.0, 1.0), 0.72);
             col = mix(uSkyHorizon, uSkyBottom, b);
+          }
+
+          // Soft procedural drifting sky cloud wisps (fast trigonometric fbm)
+          if (h > 0.03 && h < 0.65) {
+            vec2 uv = dir.xz / (h + 0.28);
+            float c1 = sin(uv.x * 1.4 + uTime * 0.045) * cos(uv.y * 1.2 - uTime * 0.03);
+            float c2 = sin(uv.x * 2.9 - uv.y * 2.1 + uTime * 0.06) * 0.5;
+            float cloud = smoothstep(0.32, 0.95, c1 + c2);
+            float cloudMask = smoothstep(0.03, 0.16, h) * smoothstep(0.62, 0.24, h);
+            vec3 cloudCol = mix(uSkyHorizon, vec3(1.0, 0.99, 0.96), 0.42 + uSunStrength * 0.35);
+            col = mix(col, cloudCol, cloud * cloudMask * (0.14 + uSunStrength * 0.14));
           }
 
           if (uAuroraStrength > 0.01 && h > 0.02 && h < 0.74) {
@@ -149,13 +307,13 @@ export class Engine {
                        + sin(dir.z * 7.0 - dir.x * 4.0 - uTime * 0.45) * 0.5;
             float mask = smoothstep(0.02, 0.22, h) * smoothstep(0.74, 0.28, h);
             float intensity = max(0.0, wave * 0.5 + 0.5) * band * mask * uAuroraStrength;
-            col += uAuroraColor * intensity * 0.5;
+            col += uAuroraColor * intensity * 0.52;
           }
 
           if (uSunStrength > 0.01) {
             float sunAmt = max(dot(dir, normalize(uSunDir)), 0.0);
-            col += uSunColor * pow(sunAmt, 6.0) * 0.3 * uSunStrength;
-            col += uSunColor * pow(sunAmt, 36.0) * 0.5 * uSunStrength;
+            col += uSunColor * pow(sunAmt, 5.0) * 0.34 * uSunStrength;
+            col += uSunColor * pow(sunAmt, 34.0) * 0.55 * uSunStrength;
           }
 
           gl_FragColor = vec4(col, 1.0);
@@ -164,7 +322,7 @@ export class Engine {
         }
       `
     });
-    this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(180, 32, 20), skyMat);
+    this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(180, 28, 18), skyMat);
     this.skyDome.renderOrder = -10;
     this.skyDome.raycast = () => {};
     this.scene.add(this.skyDome);
@@ -173,19 +331,23 @@ export class Engine {
     this.hemiLight = new THREE.HemisphereLight(DEFAULT_ENV.hemiSky, DEFAULT_ENV.hemiGround, DEFAULT_ENV.hemiIntensity);
     this.scene.add(this.hemiLight);
 
+    const tier = this.getEffectiveQualityTier();
+    const shadowSize = tier === 'high' ? 1024 : 512;
     this.dirLight = new THREE.DirectionalLight(DEFAULT_ENV.dirColor, DEFAULT_ENV.dirIntensity);
     this.dirLight.position.set(10, 18, 12);
-    this.dirLight.castShadow = true;
-    this.dirLight.shadow.mapSize.set(1024, 1024);
+    this.dirLight.castShadow = tier !== 'lite';
+    this.dirLight.shadow.mapSize.set(shadowSize, shadowSize);
     this.dirLight.shadow.camera.near = 2;
-    this.dirLight.shadow.camera.far = 55;
-    const d = 16;
+    this.dirLight.shadow.camera.far = 52;
+    const d = 14.5;
     this.dirLight.shadow.camera.left = -d;
     this.dirLight.shadow.camera.right = d;
     this.dirLight.shadow.camera.top = d;
     this.dirLight.shadow.camera.bottom = -d;
-    this.dirLight.shadow.bias = -0.0008;
+    this.dirLight.shadow.bias = -0.0007;
+    this.dirLight.shadow.normalBias = 0.02;
     this.scene.add(this.dirLight);
+    this.scene.add(this.dirLight.target);
 
     // Rim fill for crisp silhouette pop
     this.rimLight = new THREE.DirectionalLight(DEFAULT_ENV.rimColor, DEFAULT_ENV.rimIntensity);
@@ -194,16 +356,16 @@ export class Engine {
 
     // Celestial moon / sun orb that tracks skybox smoothly across islands
     const moonGroup = new THREE.Group();
-    const moonGeo = new THREE.SphereGeometry(3.4, 24, 24);
+    const moonGeo = new THREE.SphereGeometry(3.4, 20, 20);
     this.moonMat = new THREE.MeshBasicMaterial({ color: DEFAULT_ENV.moonColor, fog: false });
     const moonMesh = new THREE.Mesh(moonGeo, this.moonMat);
     moonGroup.add(moonMesh);
 
-    const haloGeo = new THREE.SphereGeometry(4.6, 24, 24);
+    const haloGeo = new THREE.SphereGeometry(4.8, 20, 20);
     this.moonHaloMat = new THREE.MeshBasicMaterial({
       color: DEFAULT_ENV.sunColor,
       transparent: true,
-      opacity: 0.2,
+      opacity: 0.22,
       fog: false
     });
     moonGroup.add(new THREE.Mesh(haloGeo, this.moonHaloMat));
@@ -212,7 +374,7 @@ export class Engine {
     this.moonGroup = moonGroup;
 
     // Twinkling starfield centered dynamically around viewer
-    const starCount = 260;
+    const starCount = this.isMobile ? 160 : 260;
     const positions = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount; i++) {
       const r = 46 + Math.random() * 34;
@@ -226,7 +388,7 @@ export class Engine {
     starGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     this.starMat = new THREE.PointsMaterial({
       color: 0xfef9c3,
-      size: 0.44,
+      size: 0.46,
       transparent: true,
       opacity: DEFAULT_ENV.starOpacity,
       fog: false
@@ -235,14 +397,51 @@ export class Engine {
     this.stars.raycast = () => {};
     this.scene.add(this.stars);
 
-    // Foreground/active weather veil (follows focus when standing on an island or inside a minigame)
+    // Foreground/active weather veil (scaled to device tier)
+    const activeCount = Math.round(220 * this.getParticleScale());
     this.activeWeather = new WeatherEmitter({
       type: 'snow',
-      count: 220,
+      count: Math.max(70, activeCount),
       radius: 17,
       opacityScale: 0
     });
     this.scene.add(this.activeWeather.points);
+  }
+
+  /**
+   * Adapts vertical FOV smoothly on portrait phones & narrow screens so horizontal game stages
+   * (Angry Birds slingshot-to-fort, Q drawing board, balance scales, etc.) stay 100% visible!
+   */
+  _applyResponsiveCameraProjection() {
+    const aspect = this._viewWidth / Math.max(1, this._viewHeight);
+    let targetFov = this.baseFov;
+    if (!this.splitScreen && aspect < 1.28) {
+      const refAspect = 1.28;
+      const clampedAspect = Math.max(0.46, aspect);
+      const baseHalfRad = THREE.MathUtils.degToRad(this.baseFov * 0.5);
+      // Blend toward horizontal-preserving FOV so portrait screens widen comfortably without fisheye distortion
+      const hPreserving = 2 * Math.atan(Math.tan(baseHalfRad) * (refAspect / clampedAspect));
+      const hDeg = THREE.MathUtils.radToDeg(hPreserving);
+      targetFov = THREE.MathUtils.clamp(THREE.MathUtils.lerp(this.baseFov, hDeg, 0.72), this.baseFov, 72);
+    }
+    this.camera.fov = targetFov;
+    this.camera.aspect = aspect;
+    this.camera.updateProjectionMatrix();
+  }
+
+  _getPortraitPullbackFactor() {
+    if (this.splitScreen) return 1.0;
+    const aspect = this._viewWidth / Math.max(1, this._viewHeight);
+    if (aspect >= 0.92) return 1.0;
+    // Gently pull camera back 10%–26% on narrow portrait phones so wide 18-unit stages never clip
+    const t = THREE.MathUtils.clamp((0.92 - aspect) / 0.46, 0, 1);
+    return 1.0 + t * 0.24;
+  }
+
+  shake(intensity = 0.35, duration = 0.28) {
+    this._shakeIntensity = Math.max(this._shakeIntensity, intensity);
+    this._shakeDuration = Math.max(this._shakeDuration, duration);
+    this._shakeAge = 0;
   }
 
   _applyEnvironmentState() {
@@ -269,7 +468,7 @@ export class Engine {
 
     this.moonMat.color.copy(cur.moonColor);
     this.moonHaloMat.color.copy(cur.sunColor);
-    this.moonHaloMat.opacity = 0.15 + cur.sunStrength * 0.14;
+    this.moonHaloMat.opacity = 0.16 + cur.sunStrength * 0.16;
     this.starMat.opacity = cur.starOpacity;
     this.stars.visible = cur.starOpacity > 0.02;
     this.renderer.toneMappingExposure = cur.exposure;
@@ -361,7 +560,9 @@ export class Engine {
       sunStrength: Number(cur.sunStrength.toFixed(2)),
       starOpacity: Number(cur.starOpacity.toFixed(2)),
       weatherType: this._weatherTargetType,
-      weatherOpacity: Number(this._weatherCurrentOpacity.toFixed(2))
+      weatherOpacity: Number(this._weatherCurrentOpacity.toFixed(2)),
+      qualityTier: this.getEffectiveQualityTier(),
+      pixelRatio: Number(this.renderer.getPixelRatio().toFixed(2))
     };
   }
 
@@ -369,7 +570,10 @@ export class Engine {
     this._camTargetPos.copy(position);
     this._camTargetLook.copy(lookAt);
     if (immediate) {
-      this.camera.position.copy(position);
+      const pull = this._getPortraitPullbackFactor();
+      this._tmpOffset.subVectors(position, lookAt).multiplyScalar(pull);
+      this._camBasePos.copy(lookAt).add(this._tmpOffset);
+      this.camera.position.copy(this._camBasePos);
       this._camCurrentLook.copy(lookAt);
       this.camera.lookAt(lookAt);
     }
@@ -381,11 +585,21 @@ export class Engine {
       const h = this.container.clientHeight || window.innerHeight;
       this._viewWidth = w;
       this._viewHeight = h;
-      this.camera.aspect = w / h;
-      this.camera.updateProjectionMatrix();
+      this._applyPixelRatio();
+      this._applyResponsiveCameraProjection();
       this.renderer.setSize(w, h);
     };
     window.addEventListener('resize', this._onResize);
+    window.addEventListener('orientationchange', () => {
+      window.setTimeout(() => this._onResize(), 120);
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      this._paused = document.hidden;
+      if (!this._paused) {
+        this.clock.getDelta(); // Reset clock delta so returning to tab has no huge jump
+      }
+    });
 
     window.addEventListener('keydown', (ev) => {
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(ev.code)) {
@@ -406,6 +620,9 @@ export class Engine {
 
     window.addEventListener('blur', () => {
       this.keysDown.clear();
+      this.virtualKeysDown.clear();
+      this.virtualStick.x = 0;
+      this.virtualStick.z = 0;
     });
 
     const dom = this.renderer.domElement;
@@ -416,8 +633,10 @@ export class Engine {
     };
 
     dom.addEventListener('pointermove', (ev) => {
+      // Skip expensive hover raycasts on touch screens
+      if (ev.pointerType === 'touch') return;
       this._updatePointer(ev);
-      this._handleHover();
+      this._hoverDirty = true;
     });
 
     dom.addEventListener('pointerdown', (ev) => {
@@ -502,16 +721,35 @@ export class Engine {
 
   setSplitScreen(leftCamera, rightCamera) {
     this.splitScreen = { leftCamera, rightCamera };
+    this._applyResponsiveCameraProjection();
   }
 
   clearSplitScreen() {
     this.splitScreen = null;
     this.renderer.setScissorTest(false);
     this.renderer.setViewport(0, 0, this._viewWidth, this._viewHeight);
+    this._applyResponsiveCameraProjection();
+  }
+
+  setVirtualKey(code, isDown) {
+    if (isDown) {
+      const first = !this.virtualKeysDown.has(code);
+      this.virtualKeysDown.add(code);
+      if (first) {
+        for (const fn of this._keyDownHooks) fn(code, null);
+      }
+    } else {
+      this.virtualKeysDown.delete(code);
+    }
+  }
+
+  setVirtualStick(x, z) {
+    this.virtualStick.x = x;
+    this.virtualStick.z = z;
   }
 
   isKeyDown(code) {
-    return this.keysDown.has(code);
+    return this.keysDown.has(code) || this.virtualKeysDown.has(code);
   }
 
   onKeyDown(fn) {
@@ -524,20 +762,80 @@ export class Engine {
     return () => this.updateHooks.delete(fn);
   }
 
+  _updateAdaptivePerformance(rawDt) {
+    if (this.qualityMode !== 'auto' || rawDt <= 0 || rawDt > 0.25) return;
+    this._fpsAccum += rawDt;
+    this._fpsFrames += 1;
+    if (this._fpsAccum >= 1.5) {
+      const fps = this._fpsFrames / this._fpsAccum;
+      this._fpsAccum = 0;
+      this._fpsFrames = 0;
+      if (fps < 38) {
+        this._lowFpsStreak += 1;
+        if (this._lowFpsStreak >= 2 && this._adaptiveDprScale > 0.72) {
+          this._adaptiveDprScale = Math.max(0.7, this._adaptiveDprScale - 0.14);
+          this._applyPixelRatio();
+          this._lowFpsStreak = 0;
+        }
+      } else if (fps > 55 && this._adaptiveDprScale < 1.0) {
+        this._lowFpsStreak = 0;
+        this._adaptiveDprScale = Math.min(1.0, this._adaptiveDprScale + 0.08);
+        this._applyPixelRatio();
+      } else {
+        this._lowFpsStreak = 0;
+      }
+    }
+  }
+
   start() {
     if (this._rafId !== null) return;
     const tick = () => {
       this._rafId = window.requestAnimationFrame(tick);
+      if (this._paused) return;
+
       const rawDt = this.clock.getDelta();
+      this._updateAdaptivePerformance(rawDt);
+
       const dt = Math.min(rawDt, 0.05);
       const blendDt = Math.min(rawDt, 0.25);
       this.elapsed += dt;
 
-      // Smooth camera transition
+      // Throttled mouse hover check (at most once per frame)
+      if (this._hoverDirty) {
+        this._hoverDirty = false;
+        this._handleHover();
+      }
+
+      // Smooth camera transition with portrait pullback auto-framing & optional shake
+      const pull = this._getPortraitPullbackFactor();
+      this._tmpOffset.subVectors(this._camTargetPos, this._camTargetLook).multiplyScalar(pull);
+      this._tmpTargetPos.copy(this._camTargetLook).add(this._tmpOffset);
+
       const lerpAlpha = 1 - Math.exp(-5.5 * dt);
-      this.camera.position.lerp(this._camTargetPos, lerpAlpha);
+      this._camBasePos.lerp(this._tmpTargetPos, lerpAlpha);
       this._camCurrentLook.lerp(this._camTargetLook, lerpAlpha);
+      this.camera.position.copy(this._camBasePos);
+
+      if (this._shakeIntensity > 0.001) {
+        this._shakeAge += dt;
+        const remain = Math.max(0, 1 - this._shakeAge / Math.max(0.01, this._shakeDuration));
+        const mag = this._shakeIntensity * remain * remain;
+        this.camera.position.x += (Math.random() - 0.5) * mag * 2;
+        this.camera.position.y += (Math.random() - 0.5) * mag * 2;
+        if (remain <= 0) {
+          this._shakeIntensity = 0;
+          this._shakeDuration = 0;
+        }
+      }
       this.camera.lookAt(this._camCurrentLook);
+
+      // Keep crisp directional shadows centered around the active focus/island!
+      if (this.dirLight.castShadow) {
+        const fx = this.splitScreen ? 0 : Math.round(this._camCurrentLook.x * 2) * 0.5;
+        const fz = this.splitScreen ? 0 : Math.round(this._camCurrentLook.z * 2) * 0.5;
+        this.dirLight.target.position.set(fx, 0, fz);
+        this.dirLight.position.set(fx + 10, 18, fz + 12);
+      }
 
       // Smoothly blend skybox, sea tint, aurora, fog, and atmospheric lighting
       const envAlpha = 1 - Math.exp(-3.6 * blendDt);
@@ -568,7 +866,7 @@ export class Engine {
       this.skyUniforms.uTime.value = this.elapsed;
       this._applyEnvironmentState();
 
-      // Anchor skybox, moon, and stars relative to viewer so every island sees the sky cleanly
+      // Anchor skybox, moon, and stars relative to viewer
       const skyX = this.splitScreen ? 0 : this.camera.position.x;
       const skyZ = this.splitScreen ? 0 : this.camera.position.z;
       this.skyDome.position.set(skyX, 0, skyZ);

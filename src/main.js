@@ -18,7 +18,7 @@ function bootstrap() {
 
   let engine;
   try {
-    engine = new Engine(mount);
+    engine = new Engine(mount, { progress });
   } catch (err) {
     mount.innerHTML = `<div class="webgl-fallback"><h2>Oops! 3D WebGL could not start</h2><p>${err.message}</p></div>`;
     return;
@@ -75,7 +75,7 @@ function bootstrap() {
     });
   };
 
-  const hud = new GameHUD({ audio, onGoHome: goHome });
+  const hud = new GameHUD({ audio, engine, onGoHome: goHome });
   const stickerBook = new StickerBook({ registry, progress, audio });
   hubWorld = new HubWorld({
     engine,
@@ -90,6 +90,8 @@ function bootstrap() {
     registry,
     progress,
     audio,
+    engine,
+    hubWorld,
     stickerBook,
     onLaunchGame: launchGame,
     onFilterChange: (matchedIds) => {

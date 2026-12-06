@@ -222,19 +222,62 @@ export class HubWorld {
     this.autoWalkQueue = [];
     this.autoLaunchGameId = null;
     this._unsubKeyDown = null;
+    this._camPos = new THREE.Vector3();
+    this._camLook = new THREE.Vector3();
 
-    // Shimmering dynamic lagoon water under the archipelago (blends cleanly with active island skybox)
-    this.seaMat = new THREE.MeshStandardMaterial({
-      color: 0x0f172a,
-      emissive: 0x1e1b4b,
-      emissiveIntensity: 0.42,
-      roughness: 0.72,
-      metalness: 0.12
+    // Animated shimmering ocean shader under the archipelago (blends cleanly with island skybox & fog)
+    this.seaUniforms = {
+      uSeaColor: { value: new THREE.Color(0x0f172a) },
+      uSeaEmissive: { value: new THREE.Color(0x1e1b4b) },
+      uFogColor: { value: new THREE.Color(0x251d59) },
+      uSunColor: { value: new THREE.Color(0xfef08a) },
+      uTime: { value: 0 }
+    };
+    this.seaMat = new THREE.ShaderMaterial({
+      uniforms: this.seaUniforms,
+      vertexShader: `
+        varying vec3 vWorldPos;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uSeaColor;
+        uniform vec3 uSeaEmissive;
+        uniform vec3 uFogColor;
+        uniform vec3 uSunColor;
+        uniform float uTime;
+        varying vec3 vWorldPos;
+
+        void main() {
+          vec2 p = vWorldPos.xz;
+          float w1 = sin(p.x * 0.24 + uTime * 1.15) * cos(p.y * 0.22 - uTime * 0.85);
+          float w2 = sin((p.x - p.y) * 0.38 - uTime * 1.45) * 0.5;
+          float wave = (w1 + w2) * 0.5 + 0.5;
+
+          vec3 base = mix(uSeaColor, uSeaEmissive * 1.35 + uSeaColor * 0.5, wave * 0.62);
+
+          // Crisp water foam crest sparkles & moonlight/sunlight glints
+          float glint = pow(clamp(sin(p.x * 0.85 + uTime * 2.1) * cos(p.y * 0.78 - uTime * 1.7), 0.0, 1.0), 8.0);
+          float crest = smoothstep(0.76, 0.96, wave) * 0.22;
+          base += uSunColor * (glint * 0.34 + crest * 0.28);
+
+          // Soft distance fade into sky horizon fog
+          float dist = length(vWorldPos.xz - cameraPosition.xz);
+          float fogFactor = 1.0 - exp(-pow(dist * 0.0115, 2.0));
+          vec3 finalCol = mix(base, uFogColor, clamp(fogFactor, 0.0, 0.96));
+
+          gl_FragColor = vec4(finalCol, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }
+      `
     });
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), this.seaMat);
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(260, 260, 1, 1), this.seaMat);
     sea.rotation.x = -Math.PI / 2;
     sea.position.y = -0.62;
-    sea.receiveShadow = true;
     this.sea = sea;
     this.group.add(sea);
 
@@ -352,13 +395,27 @@ export class HubWorld {
       });
       island.group.add(platform);
 
+      // Tapered floating-island underside so islands feel rich & sculptural over the shimmering sea
+      const underside = new THREE.Mesh(
+        new THREE.ConeGeometry(island.radius * 0.95, 2.6, 12),
+        new THREE.MeshStandardMaterial({
+          color: def.rimColor,
+          roughness: 0.82,
+          metalness: 0.08,
+          flatShading: true
+        })
+      );
+      underside.rotation.x = Math.PI;
+      underside.position.y = -1.95;
+      island.group.add(underside);
+
       const ring = new THREE.Mesh(
         new THREE.RingGeometry(island.radius * 0.88, island.radius * 0.94, 44),
         new THREE.MeshBasicMaterial({
           color: def.accent,
           side: THREE.DoubleSide,
           transparent: true,
-          opacity: 0.42
+          opacity: 0.48
         })
       );
       ring.rotation.x = -Math.PI / 2;
@@ -371,16 +428,17 @@ export class HubWorld {
 
       const atmo = ISLAND_ATMOSPHERES[def.id] || ISLAND_ATMOSPHERES.center;
       if (atmo.weather && atmo.weather !== 'none') {
-        const count = def.id === 'christmas' ? 260 : def.id === 'police' ? 220 : 150;
+        const baseCount = def.id === 'christmas' ? 220 : def.id === 'police' ? 180 : 120;
+        const scaledCount = Math.max(36, Math.round(baseCount * this.engine.getParticleScale()));
         const emitter = new WeatherEmitter({
           type: atmo.weather,
-          count,
+          count: scaledCount,
           radius: island.radius + 1.8,
           opacityScale: 0.92
         });
         emitter.setCenter(island.x, island.z);
         this.weatherGroup.add(emitter.points);
-        this._islandWeather.push({ id: def.id, emitter });
+        this._islandWeather.push({ id: def.id, x: island.x, z: island.z, emitter });
       }
     }
 
@@ -1444,9 +1502,11 @@ export class HubWorld {
       this.audio.setAmbientTheme(primaryId);
     }
 
-    if (this.seaMat && this.engine._envCurrent) {
-      this.seaMat.color.copy(this.engine._envCurrent.seaColor);
-      this.seaMat.emissive.copy(this.engine._envCurrent.seaEmissive);
+    if (this.seaUniforms && this.engine._envCurrent) {
+      this.seaUniforms.uSeaColor.value.copy(this.engine._envCurrent.seaColor);
+      this.seaUniforms.uSeaEmissive.value.copy(this.engine._envCurrent.seaEmissive);
+      this.seaUniforms.uFogColor.value.copy(this.engine._envCurrent.fogColor);
+      this.seaUniforms.uSunColor.value.copy(this.engine._envCurrent.sunColor);
     }
   }
 
@@ -1512,6 +1572,14 @@ export class HubWorld {
 
     let mx = (right ? 1 : 0) - (left ? 1 : 0);
     let mz = (down ? 1 : 0) - (up ? 1 : 0);
+    if (mx === 0 && mz === 0 && this.engine.virtualStick) {
+      const sx = this.engine.virtualStick.x;
+      const sz = this.engine.virtualStick.z;
+      if (Math.hypot(sx, sz) > 0.12) {
+        mx = sx;
+        mz = sz;
+      }
+    }
     let moving = false;
     let speed = 10.8;
 
@@ -1519,8 +1587,10 @@ export class HubWorld {
       this.autoWalkQueue = [];
       this.autoLaunchGameId = null;
       const len = Math.hypot(mx, mz);
-      mx /= len;
-      mz /= len;
+      if (len > 1) {
+        mx /= len;
+        mz /= len;
+      }
       moving = true;
     } else if (this.autoWalkQueue.length > 0) {
       const target = this.autoWalkQueue[0];
@@ -1582,13 +1652,23 @@ export class HubWorld {
     const shadowScale = Math.max(0.45, 1 - this.playerPos.y * 0.18);
     shadow.scale.setScalar(shadowScale);
 
-    const camPos = new THREE.Vector3(this.playerPos.x, 12.2, this.playerPos.z + 14.5);
-    const camLook = new THREE.Vector3(this.playerPos.x, 0.5, this.playerPos.z - 1.6);
-    this.engine.setCameraView(camPos, camLook);
+    this._camPos.set(this.playerPos.x, 12.2, this.playerPos.z + 14.5);
+    this._camLook.set(this.playerPos.x, 0.5, this.playerPos.z - 1.6);
+    this.engine.setCameraView(this._camPos, this._camLook);
+
+    if (this.seaUniforms) {
+      this.seaUniforms.uTime.value = elapsed;
+    }
 
     this._updateAtmosphere(false);
+    // Distance-cull island weather emitters so off-screen islands consume 0 CPU/GPU
     for (const iw of this._islandWeather) {
-      iw.emitter.update(dt, elapsed);
+      const d = Math.hypot(this.playerPos.x - iw.x, this.playerPos.z - iw.z);
+      const near = d < 34;
+      iw.emitter.points.visible = near;
+      if (near) {
+        iw.emitter.update(dt, elapsed);
+      }
     }
 
     let closest = null;

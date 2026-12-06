@@ -617,15 +617,20 @@ export class PhysicsSlingshotGame extends MiniGame {
 
     if (!this.activeBird || this.activeBird.launched) return;
 
-    // Generous grab zone around the slingshot
-    if (Math.hypot(pt.x - SLING_X, pt.y - SLING_Y) <= 3.1) {
+    // Extra-generous grab zone around the slingshot for comfortable phone touch aiming
+    const grabRadius = ev.pointerType === 'touch' ? 4.0 : 3.1;
+    if (Math.hypot(pt.x - SLING_X, pt.y - SLING_Y) <= grabRadius) {
+      ev.preventDefault();
       this.dragging = true;
+      this._dragPointerId = ev.pointerId;
       this._updatePullFromPoint(pt);
     }
   }
 
   _handlePointerMove(ev) {
     if (!this.dragging || !this.activeBird || this.activeBird.launched) return;
+    if (this._dragPointerId !== undefined && ev.pointerId !== this._dragPointerId) return;
+    ev.preventDefault();
     const pt = projectPointerToZ0(ev.clientX, ev.clientY, this._dom, this.ctx.camera);
     if (!pt) return;
     this._updatePullFromPoint(pt);
@@ -745,6 +750,7 @@ export class PhysicsSlingshotGame extends MiniGame {
 
   _detonateAt(cx, cy, radius, strength) {
     this.ctx.audio.playExplosion();
+    if (this.ctx.engine.shake) this.ctx.engine.shake(0.45, 0.34);
     this.ctx.fx.burstConfetti(new THREE.Vector3(cx, cy, 0.5), [0xef4444, 0xf97316, 0xfacc15, 0xffffff], 32);
     this.ctx.fx.burstSeismicRing(new THREE.Vector3(cx, Math.max(0.2, cy), 0.3), 0xf97316, 5.5);
 
@@ -822,6 +828,13 @@ export class PhysicsSlingshotGame extends MiniGame {
     } else if (dmg > 1.2) {
       if (matType === 'stone') this.ctx.audio.playStoneThud(0.5);
       else this.ctx.audio.playWoodHit(0.5);
+      // Visual cracked/damaged state when below 60% HP
+      if (blk.mesh && blk.userData.hp < blk.userData.maxHp * 0.6) {
+        const mainMesh = blk.mesh.children[0];
+        if (mainMesh && mainMesh.material && mainMesh.material.color) {
+          mainMesh.material.color.multiplyScalar(0.84);
+        }
+      }
     }
   }
 

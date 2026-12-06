@@ -11,6 +11,7 @@ const DEFAULT_STATE = {
   sfxEnabled: true,
   musicEnabled: true,
   musicTrack: 'auto',
+  graphicsQuality: 'auto', // 'auto' | 'high' | 'balanced' | 'lite'
   starsByGame: {},
   playsByGame: {},
   stickers: [],

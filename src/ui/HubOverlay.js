@@ -7,10 +7,12 @@ import { AMBIENT_TRACKS } from '../core/AmbientMusic.js';
  * - Scrollable / expandable game card launcher synced with Registry
  */
 export class HubOverlay {
-  constructor({ registry, progress, audio, stickerBook, onLaunchGame, onFilterChange }) {
+  constructor({ registry, progress, audio, engine = null, hubWorld = null, stickerBook, onLaunchGame, onFilterChange }) {
     this.registry = registry;
     this.progress = progress;
     this.audio = audio;
+    this.engine = engine;
+    this.hubWorld = hubWorld;
     this.stickerBook = stickerBook;
     this.onLaunchGame = onLaunchGame;
     this.onFilterChange = onFilterChange;
@@ -31,17 +33,24 @@ export class HubOverlay {
         <div class="hub-actions">
           <div class="star-counter-pill" title="Total Stars Earned">⭐ <span class="total-stars-num">0</span></div>
           <div class="music-pill-group">
-            <button class="big-pill-btn hub-music-btn" type="button" title="Toggle Ambient Music">🎶 Music</button>
+            <button class="big-pill-btn hub-music-btn" type="button" title="Toggle Ambient Music">🎶 <span class="btn-label">Music</span></button>
             <button class="big-pill-btn hub-music-next-btn" type="button" title="Switch Ambient Soundscape">⏭️</button>
           </div>
-          <button class="big-pill-btn hub-mic-btn" type="button" title="Play using your voice!">🎤 Voice</button>
+          <button class="big-pill-btn hub-mic-btn" type="button" title="Play using your voice!">🎤 <span class="btn-label">Voice</span></button>
           <button class="big-pill-btn level-cycle-btn" type="button" title="Tap to change difficulty">🚀 Lv 2: Smart</button>
-          <button class="big-pill-btn sticker-open-btn" type="button">🎨 Stickers <span class="sticker-count">0/0</span></button>
-          <button class="big-pill-btn parent-open-btn" type="button">⚙️ Grown-Ups</button>
+          <button class="big-pill-btn sticker-open-btn" type="button">🎨 <span class="btn-label">Stickers</span> <span class="sticker-count">0/0</span></button>
+          <button class="big-pill-btn parent-open-btn" type="button">⚙️ <span class="btn-label">Grown-Ups</span></button>
         </div>
       </header>
 
       <div class="voice-feedback-pill hub-voice-pill hidden"></div>
+
+      <div class="mobile-controls">
+        <div class="virtual-joystick" aria-label="Walk Joystick">
+          <div class="joystick-knob"></div>
+        </div>
+        <button class="mobile-jump-btn" type="button" aria-label="Jump">⬆️ Jump</button>
+      </div>
 
       <div class="hub-bottom-area">
         <div class="nearby-prompt-pill hidden"></div>
@@ -111,6 +120,15 @@ export class HubOverlay {
           </div>
         </div>
         <div class="settings-section">
+          <label class="settings-label">Graphics & Performance</label>
+          <div class="difficulty-pills quality-pills">
+            <button class="diff-btn quality-btn" data-quality="auto" type="button">⚡ Auto</button>
+            <button class="diff-btn quality-btn" data-quality="high" type="button">✨ High</button>
+            <button class="diff-btn quality-btn" data-quality="balanced" type="button">⚖️ Balanced</button>
+            <button class="diff-btn quality-btn" data-quality="lite" type="button">🚀 Lite (Fast)</button>
+          </div>
+        </div>
+        <div class="settings-section">
           <p class="dev-tip">💡 Want to add more minigames? Drop a new file in <code>src/games/</code> from <code>_template.js</code> and add 1 line to <code>src/games/index.js</code>!</p>
           <button class="danger-pill-btn reset-progress-btn" type="button">🗑️ Reset Stars & Stickers</button>
         </div>
@@ -130,6 +148,10 @@ export class HubOverlay {
     this.hubMusicBtn = this.root.querySelector('.hub-music-btn');
     this.hubMusicNextBtn = this.root.querySelector('.hub-music-next-btn');
     this.hubMicBtn = this.root.querySelector('.hub-mic-btn');
+    this.mobileControlsEl = this.root.querySelector('.mobile-controls');
+    this.joystickEl = this.root.querySelector('.virtual-joystick');
+    this.joystickKnob = this.root.querySelector('.joystick-knob');
+    this.mobileJumpBtn = this.root.querySelector('.mobile-jump-btn');
     this.voicePill = this.root.querySelector('.hub-voice-pill');
     this.voice = null;
     this.nearbyPill = this.root.querySelector('.nearby-prompt-pill');
@@ -142,6 +164,7 @@ export class HubOverlay {
     });
 
     this._bindEvents();
+    this._bindMobileControls();
     this.progress.subscribe(() => this.refreshStats());
     this.renderCards();
     this.refreshStats();
@@ -285,6 +308,19 @@ export class HubOverlay {
       });
     });
 
+    this.settingsModal.querySelectorAll('.quality-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.audio.playClick();
+        const mode = btn.dataset.quality;
+        if (this.engine && this.engine.setQualityMode) {
+          this.engine.setQualityMode(mode);
+        } else {
+          this.progress.set('graphicsQuality', mode);
+        }
+        this._syncSettingsUI();
+      });
+    });
+
     this.settingsModal.querySelector('.reset-progress-btn').addEventListener('click', () => {
       this.progress.resetAll();
       this.refreshStats();
@@ -302,13 +338,77 @@ export class HubOverlay {
     const sfx = this.progress.get('sfxEnabled', true);
     const music = this.audio.musicEnabled;
     const track = this.audio.musicTrack;
+    const quality = this.progress.get('graphicsQuality', 'auto');
     this.settingsModal.querySelector('.voice-toggle').textContent = `🔊 Voice Prompts: ${voice ? 'ON' : 'OFF'}`;
     this.settingsModal.querySelector('.sfx-toggle').textContent = `🎵 Sound Effects: ${sfx ? 'ON' : 'OFF'}`;
     this.settingsModal.querySelector('.music-toggle').textContent = `🎶 Ambient Music: ${music ? 'ON' : 'OFF'}`;
     this.settingsModal.querySelectorAll('.track-btn').forEach((b) => {
       b.classList.toggle('active', b.dataset.track === track);
     });
+    this.settingsModal.querySelectorAll('.quality-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.quality === quality);
+    });
     this._syncMusicBtn();
+  }
+
+  _bindMobileControls() {
+    if (!this.joystickEl || !this.joystickKnob) return;
+    let activePointerId = null;
+    const maxRadius = 36;
+
+    const resetStick = () => {
+      activePointerId = null;
+      this.joystickKnob.style.transform = 'translate(0px, 0px)';
+      this.joystickEl.classList.remove('active');
+      if (this.engine) this.engine.setVirtualStick(0, 0);
+    };
+
+    const updateStick = (clientX, clientY) => {
+      const rect = this.joystickEl.getBoundingClientRect();
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.5;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxRadius) {
+        dx = (dx / dist) * maxRadius;
+        dy = (dy / dist) * maxRadius;
+      }
+      this.joystickKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+      if (this.engine) {
+        this.engine.setVirtualStick(dx / maxRadius, dy / maxRadius);
+      }
+    };
+
+    this.joystickEl.addEventListener('pointerdown', (ev) => {
+      ev.stopPropagation();
+      ev.preventDefault();
+      activePointerId = ev.pointerId;
+      this.joystickEl.setPointerCapture(ev.pointerId);
+      this.joystickEl.classList.add('active');
+      updateStick(ev.clientX, ev.clientY);
+    });
+
+    this.joystickEl.addEventListener('pointermove', (ev) => {
+      if (ev.pointerId !== activePointerId) return;
+      ev.stopPropagation();
+      ev.preventDefault();
+      updateStick(ev.clientX, ev.clientY);
+    });
+
+    this.joystickEl.addEventListener('pointerup', (ev) => {
+      if (ev.pointerId !== activePointerId) return;
+      resetStick();
+    });
+    this.joystickEl.addEventListener('pointercancel', resetStick);
+
+    if (this.mobileJumpBtn) {
+      this.mobileJumpBtn.addEventListener('pointerdown', (ev) => {
+        ev.stopPropagation();
+        ev.preventDefault();
+        if (this.hubWorld) this.hubWorld.jump();
+      });
+    }
   }
 
   _syncMusicBtn() {
@@ -316,11 +416,11 @@ export class HubOverlay {
     const on = this.audio.musicEnabled;
     const trackObj = AMBIENT_TRACKS.find((t) => t.id === this.audio.musicTrack) || AMBIENT_TRACKS[0];
     this.hubMusicBtn.classList.toggle('music-off', !on);
-    this.hubMusicBtn.textContent = on
+    this.hubMusicBtn.innerHTML = on
       ? this.audio.musicTrack === 'auto'
-        ? '🎶 Music'
+        ? '🎶 <span class="btn-label">Music</span>'
         : `🎶 ${trackObj.emoji}`
-      : '🔇 Music';
+      : '🔇 <span class="btn-label">Music</span>';
   }
 
   refreshStats() {
@@ -405,6 +505,9 @@ export class HubOverlay {
     this.dockToggleBtn.classList.toggle('open', this.dockVisible);
     this.dockToggleBtn.setAttribute('aria-expanded', String(this.dockVisible));
     this.dockToggleBtn.textContent = this.dockVisible ? '✖ Hide Games ▼' : '🕹️ Games ▲';
+    if (this.mobileControlsEl) {
+      this.mobileControlsEl.classList.toggle('dock-open', this.dockVisible);
+    }
   }
 
   setVoiceController(voice) {
@@ -433,5 +536,6 @@ export class HubOverlay {
 
   hide() {
     this.root.classList.add('hidden');
+    if (this.engine) this.engine.setVirtualStick(0, 0);
   }
 }
