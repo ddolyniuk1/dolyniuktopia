@@ -166,6 +166,7 @@ export class Engine {
     });
     this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(180, 32, 20), skyMat);
     this.skyDome.renderOrder = -10;
+    this.skyDome.raycast = () => {};
     this.scene.add(this.skyDome);
 
     // Soft multi-zone atmospheric light rig
@@ -231,6 +232,7 @@ export class Engine {
       fog: false
     });
     this.stars = new THREE.Points(starGeo, this.starMat);
+    this.stars.raycast = () => {};
     this.scene.add(this.stars);
 
     // Foreground/active weather veil (follows focus when standing on an island or inside a minigame)

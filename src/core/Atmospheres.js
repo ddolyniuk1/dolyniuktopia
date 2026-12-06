@@ -491,6 +491,7 @@ export class WeatherEmitter {
 
     this.points = new THREE.Points(this.geometry, this.material);
     this.points.frustumCulled = false;
+    this.points.raycast = () => {};
 
     this.setType(type);
   }

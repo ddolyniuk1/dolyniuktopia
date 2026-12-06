@@ -218,6 +218,7 @@ export class HubWorld {
     sea.rotation.x = -Math.PI / 2;
     sea.position.y = -0.62;
     sea.receiveShadow = true;
+    this.sea = sea;
     this.group.add(sea);
 
     this.worldContentGroup = new THREE.Group();
@@ -266,6 +267,8 @@ export class HubWorld {
 
     this.walkableGroup = new THREE.Group();
     this.worldContentGroup.add(this.walkableGroup);
+    this.weatherGroup = new THREE.Group();
+    this.worldContentGroup.add(this.weatherGroup);
 
     // 1. Compute dynamic radius per island from its game count
     const radii = {};
@@ -350,8 +353,8 @@ export class HubWorld {
           radius: island.radius + 1.8,
           opacityScale: 0.92
         });
-        emitter.setCenter(0, 0);
-        island.group.add(emitter.points);
+        emitter.setCenter(island.x, island.z);
+        this.weatherGroup.add(emitter.points);
         this._islandWeather.push({ id: def.id, emitter });
       }
     }
@@ -473,6 +476,9 @@ export class HubWorld {
     } else {
       sign.position.set(0, 4.15, r * 0.84);
     }
+    sign.traverse((o) => {
+      o.raycast = () => {};
+    });
     g.add(sign);
     island.sign = sign;
   }
@@ -1059,16 +1065,81 @@ export class HubWorld {
     const groundEntry = this.engine.registerInteractive(this.walkableGroup, {
       hoverScale: 1.0,
       cursor: 'default',
-      onClick: (hit) => {
-        if (!hit || !hit.point) return;
-        const tx = hit.point.x;
-        const tz = hit.point.z;
-        const targetIsland = this._findIslandAt(tx, tz);
-        this.autoLaunchGameId = null;
-        this.autoWalkQueue = this._buildPathTo(targetIsland ? targetIsland.id : null, tx, tz);
-      }
+      onClick: (hit) => this._handleGroundClick(hit)
     });
     this._clickables.push(groundEntry);
+
+    if (this.sea) {
+      const seaEntry = this.engine.registerInteractive(this.sea, {
+        hoverScale: 1.0,
+        cursor: 'default',
+        onClick: (hit) => this._handleGroundClick(hit)
+      });
+      this._clickables.push(seaEntry);
+    }
+  }
+
+  _findBridgeAt(x, z) {
+    for (const br of this._bridges) {
+      const rx = x - br.midX;
+      const rz = z - br.midZ;
+      const along = rx * br.ux + rz * br.uz;
+      const perp = Math.abs(rx * -br.uz + rz * br.ux);
+      if (Math.abs(along) <= br.halfLen && perp <= br.halfWidth) {
+        return br;
+      }
+    }
+    return null;
+  }
+
+  _handleGroundClick(hit) {
+    if (!hit || !hit.point) return;
+    let tx = hit.point.x;
+    let tz = hit.point.z;
+
+    this.autoLaunchGameId = null;
+
+    const targetIsland = this._findIslandAt(tx, tz);
+    if (targetIsland) {
+      const dx = tx - targetIsland.x;
+      const dz = tz - targetIsland.z;
+      const d = Math.hypot(dx, dz);
+      const maxR = Math.max(0.5, targetIsland.radius - 0.85);
+      if (d > maxR) {
+        tx = targetIsland.x + (dx / d) * maxR;
+        tz = targetIsland.z + (dz / d) * maxR;
+      }
+      this.autoWalkQueue = this._buildPathTo(targetIsland.id, tx, tz);
+      return;
+    }
+
+    const targetBridge = this._findBridgeAt(tx, tz);
+    if (targetBridge) {
+      const startIsland = this._findClosestIsland(this.playerPos.x, this.playerPos.z);
+      if (startIsland && (startIsland.id === targetBridge.a || startIsland.id === targetBridge.b)) {
+        this.autoWalkQueue = [{ x: tx, z: tz }];
+      } else {
+        const ia = this._islandsById.get(targetBridge.a);
+        const ib = this._islandsById.get(targetBridge.b);
+        const da = ia ? Math.hypot(tx - ia.x, tz - ia.z) : Infinity;
+        const db = ib ? Math.hypot(tx - ib.x, tz - ib.z) : Infinity;
+        const entryId = da <= db ? targetBridge.a : targetBridge.b;
+        this.autoWalkQueue = this._buildPathTo(entryId, tx, tz);
+      }
+      return;
+    }
+
+    // Clicked over water outside islands/bridges: walk to the nearest island edge toward the click
+    const closest = this._findClosestIsland(tx, tz);
+    if (closest) {
+      const dx = tx - closest.x;
+      const dz = tz - closest.z;
+      const d = Math.max(0.01, Math.hypot(dx, dz));
+      const maxR = Math.max(0.5, closest.radius - 0.85);
+      const cx = closest.x + (dx / d) * maxR;
+      const cz = closest.z + (dz / d) * maxR;
+      this.autoWalkQueue = this._buildPathTo(closest.id, cx, cz);
+    }
   }
 
   _findIslandAt(x, z) {
@@ -1299,7 +1370,8 @@ export class HubWorld {
       const dx = target.x - this.playerPos.x;
       const dz = target.z - this.playerPos.z;
       const dist = Math.hypot(dx, dz);
-      if (dist < 0.65) {
+      const stopDist = this.autoWalkQueue.length === 1 && !this.autoLaunchGameId ? 0.3 : 0.65;
+      if (dist < stopDist) {
         this.autoWalkQueue.shift();
         if (this.autoWalkQueue.length === 0 && this.autoLaunchGameId) {
           const gid = this.autoLaunchGameId;
