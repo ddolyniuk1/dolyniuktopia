@@ -1,4 +1,5 @@
 import { AMBIENT_TRACKS } from '../core/AmbientMusic.js';
+import { inferAtmosphereId } from '../core/Atmospheres.js';
 
 /**
  * Hub UI Overlay:
@@ -478,6 +479,7 @@ export class HubOverlay {
       const card = document.createElement('button');
       card.type = 'button';
       card.className = `game-card ${isMatched ? '' : 'filtered-out'}`;
+      card.dataset.theme = inferAtmosphereId(meta.themes);
       card.style.setProperty('--card-color', meta.color || '#6366f1');
       card.innerHTML = `
         <div class="game-card-top">

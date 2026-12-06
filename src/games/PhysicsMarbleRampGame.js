@@ -35,14 +35,14 @@ export class PhysicsMarbleRampGame extends MiniGame {
   getEnvironmentTheme() {
     return {
       skyTop: 0x0b2538,
-      skyHorizon: 0x155e75,
+      skyHorizon: 0x155066,
       skyBottom: 0x082f49,
       fogColor: 0x0f4156,
       moonColor: 0x99f6e4,
-      auroraColor: 0x2dd4bf,
-      auroraStrength: 0.42,
-      weather: 'sparkles',
-      weatherIntensity: 0.28
+      auroraStrength: 0,
+      starOpacity: 0.15,
+      weather: 'none',
+      weatherIntensity: 0
     };
   }
 
@@ -287,68 +287,66 @@ export class PhysicsMarbleRampGame extends MiniGame {
     this._addFixedWall(9.05, 4.4, 0.4, 9.2, 0x334155);
 
     const levels = [
-      // 0: Simple ramp right into the bucket
+      // 0: Super inviting starter ramp (already tilted nicely — just drag it under the yellow drop line!)
       {
-        spawn: { x: -6.2, y: 7.4 },
-        goal: { x: 5.5, y: 1.5 },
-        prompt: '🎢 Drag the blue ramp into place, then tap Drop Marble!',
+        spawn: { x: -5.6, y: 7.4 },
+        goal: { x: 4.8, y: 1.6 },
+        prompt: '🎢 Drag the blue ramp under the yellow marble, then tap Drop Marble!',
         build: () => {
-          this._addFixedWall(-3.5, 4.4, 4.2, 0.38, 0x64748b, -0.32);
-          this._addMovablePiece('ramp', 1.8, 5.8, -0.22);
+          this._addFixedWall(-3.2, 4.4, 4.8, 0.38, 0x64748b, -0.34);
+          this._addMovablePiece('ramp', 2.2, 5.4, -0.32);
         }
       },
-      // 1: Zig-Zag around wall
+      // 1: Friendly Zig-Zag with 2 pre-angled ramps
       {
-        spawn: { x: -6.4, y: 7.5 },
-        goal: { x: -5.8, y: 1.5 },
-        prompt: '🎢 Use two ramps to zig-zag the marble around the center wall!',
+        spawn: { x: -5.8, y: 7.5 },
+        goal: { x: -4.8, y: 1.6 },
+        prompt: '🎢 Place both blue ramps to zig-zag the marble around the middle wall!',
         build: () => {
-          this._addFixedWall(-2.0, 4.7, 7.0, 0.4, 0x64748b, -0.15);
-          this._addChimePeg(3.5, 5.2);
-          this._addMovablePiece('ramp', 4.5, 6.2, 0.32);
-          this._addMovablePiece('ramp', 0.5, 2.6, 0.25);
+          this._addFixedWall(-2.0, 4.8, 6.2, 0.4, 0x64748b, -0.22);
+          this._addChimePeg(3.2, 5.2);
+          this._addMovablePiece('ramp', 3.6, 6.0, 0.34);
+          this._addMovablePiece('ramp', 0.5, 2.7, 0.28);
         }
       },
-      // 2: Trampoline vault over the wall!
+      // 2: Bouncy Trampoline Jump over a friendly low wall!
       {
-        spawn: { x: -6.5, y: 7.5 },
-        goal: { x: 6.2, y: 2.0 },
-        prompt: '🤸 Place the pink bouncy trampoline to vault the marble over the wall!',
+        spawn: { x: -6.0, y: 7.5 },
+        goal: { x: 5.4, y: 1.8 },
+        prompt: '🤸 Place the pink trampoline to bounce the marble over the wall!',
         build: () => {
-          this._addFixedWall(0.6, 2.7, 0.55, 4.8, 0x64748b);
-          this._addFixedWall(-4.2, 5.0, 4.4, 0.38, 0x64748b, -0.35);
-          this._addMovablePiece('bounce', -3.0, 2.0, -0.25);
-          this._addMovablePiece('ramp', 4.4, 5.8, -0.25);
+          this._addFixedWall(0.5, 1.9, 0.52, 3.0, 0x64748b);
+          this._addFixedWall(-4.2, 5.1, 4.2, 0.38, 0x64748b, -0.34);
+          this._addMovablePiece('bounce', -2.6, 2.1, -0.22);
+          this._addMovablePiece('ramp', 4.2, 5.5, -0.26);
         }
       },
       // 3: Musical Pinball Chimes!
       {
         spawn: { x: 0, y: 7.6 },
-        goal: { x: 6.2, y: 1.6 },
-        prompt: '🎵 Place the wedge, ramp, and trampoline to bounce past the chimes!',
+        goal: { x: 5.4, y: 1.6 },
+        prompt: '🎵 Place the ramp and bouncy pad to roll past the musical chimes!',
         build: () => {
-          this._addChimePeg(-2.2, 5.4);
-          this._addChimePeg(2.2, 5.4);
-          this._addChimePeg(0, 3.6);
-          this._addFixedWall(2.6, 1.9, 0.5, 3.2, 0x64748b);
-          this._addMovablePiece('wedge', -3.6, 6.4, 0);
-          this._addMovablePiece('bounce', -1.8, 1.8, -0.22);
-          this._addMovablePiece('ramp', 4.8, 4.8, -0.28);
+          this._addChimePeg(-2.0, 5.4);
+          this._addChimePeg(2.0, 5.4);
+          this._addChimePeg(0, 3.7);
+          this._addMovablePiece('ramp', -3.6, 6.2, -0.32);
+          this._addMovablePiece('bounce', -1.4, 2.0, -0.22);
+          this._addMovablePiece('ramp', 4.2, 4.8, -0.28);
         }
       },
-      // 4: Grand Contraption
+      // 4: Fun Grand Contraption
       {
-        spawn: { x: -6.8, y: 7.6 },
-        goal: { x: 6.8, y: 4.5 },
-        prompt: '🏆 Engineer a full marble contraption with ramps and bouncy pads!',
+        spawn: { x: -6.2, y: 7.6 },
+        goal: { x: 5.8, y: 3.4 },
+        prompt: '🏆 Build a fun marble run with ramps and bouncy pads!',
         build: () => {
-          this._addFixedWall(-1.8, 2.6, 0.5, 4.6, 0x64748b);
-          this._addFixedWall(3.2, 5.4, 0.5, 4.0, 0x64748b);
-          this._addChimePeg(0.8, 6.2);
-          this._addMovablePiece('ramp', -5.2, 4.8, -0.34);
-          this._addMovablePiece('bounce', -3.8, 1.8, -0.22);
-          this._addMovablePiece('bounce', 1.4, 1.8, -0.25);
-          this._addMovablePiece('ramp', 5.2, 2.2, 0.15);
+          this._addFixedWall(-1.5, 1.9, 0.5, 3.0, 0x64748b);
+          this._addChimePeg(1.0, 5.8);
+          this._addMovablePiece('ramp', -4.8, 4.8, -0.34);
+          this._addMovablePiece('bounce', -3.2, 2.0, -0.24);
+          this._addMovablePiece('bounce', 1.5, 1.9, -0.24);
+          this._addMovablePiece('ramp', 4.8, 5.6, -0.24);
         }
       }
     ];
@@ -357,13 +355,23 @@ export class PhysicsMarbleRampGame extends MiniGame {
     this.spawnPos = lv.spawn;
     this.roundPrompt = lv.prompt;
 
-    // Spawn dispenser tube
+    // Spawn dispenser tube + calm dotted vertical drop preview line!
     const pipe = new THREE.Mesh(
       new THREE.CylinderGeometry(0.65, 0.55, 1.1, 16),
       new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.35, roughness: 0.3 })
     );
     pipe.position.set(lv.spawn.x, lv.spawn.y + 0.75, 0);
     this.roundGroup.add(pipe);
+
+    this.dropPreviewGroup = new THREE.Group();
+    const dotGeo = new THREE.SphereGeometry(0.09, 8, 8);
+    const dotMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.45 });
+    for (let dy = 0.9; dy <= 5.2; dy += 0.65) {
+      const dot = new THREE.Mesh(dotGeo, dotMat);
+      dot.position.set(lv.spawn.x, lv.spawn.y - dy, -0.15);
+      this.dropPreviewGroup.add(dot);
+    }
+    this.roundGroup.add(this.dropPreviewGroup);
 
     // Waiting marble preview inside pipe mouth
     this.previewMarble = new THREE.Mesh(
@@ -373,20 +381,20 @@ export class PhysicsMarbleRampGame extends MiniGame {
     this.previewMarble.position.set(lv.spawn.x, lv.spawn.y, 0);
     this.roundGroup.add(this.previewMarble);
 
-    // Star Catcher Bucket (3 static walls + goal zone)
+    // Extra-wide Funneled Star Catcher Bucket so near hits roll happily in!
     const gx = lv.goal.x;
     const gy = lv.goal.y;
-    this._addFixedWall(gx, gy - 0.55, 2.5, 0.34, 0x16a34a);
-    this._addFixedWall(gx - 1.15, gy + 0.18, 0.3, 1.45, 0x22c55e);
-    this._addFixedWall(gx + 1.15, gy + 0.18, 0.3, 1.45, 0x22c55e);
+    this._addFixedWall(gx, gy - 0.58, 3.2, 0.34, 0x16a34a);
+    this._addFixedWall(gx - 1.65, gy + 0.24, 0.3, 1.65, 0x22c55e, 0.28);
+    this._addFixedWall(gx + 1.65, gy + 0.24, 0.3, 1.65, 0x22c55e, -0.28);
 
     const star = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.36, 0),
-      new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 0.75 })
+      new THREE.OctahedronGeometry(0.38, 0),
+      new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 0.7 })
     );
     star.position.set(gx, gy + 0.15, 0.25);
     this.roundGroup.add(star);
-    this.goalZone = { x: gx, y: gy + 0.15, r: 0.95, star };
+    this.goalZone = { x: gx, y: gy + 0.18, r: 1.35, star };
 
     lv.build();
     if (this.pieces.length > 0) this._selectPiece(this.pieces[0]);
@@ -398,6 +406,7 @@ export class PhysicsMarbleRampGame extends MiniGame {
     this.ctx.audio.playLaunchWhoosh();
     this.running = true;
     this.previewMarble.visible = false;
+    if (this.dropPreviewGroup) this.dropPreviewGroup.visible = false;
     this.draggingPiece = null;
 
     const body = this.world.addCircle(this.spawnPos.x, this.spawnPos.y, 0.45, {
@@ -428,6 +437,7 @@ export class PhysicsMarbleRampGame extends MiniGame {
       this.marble = null;
     }
     this.previewMarble.visible = true;
+    if (this.dropPreviewGroup) this.dropPreviewGroup.visible = true;
     this._syncHUD();
   }
 

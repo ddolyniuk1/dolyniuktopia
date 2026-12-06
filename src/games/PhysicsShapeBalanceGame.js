@@ -124,45 +124,38 @@ export class PhysicsShapeBalanceGame extends MiniGame {
   getEnvironmentTheme() {
     return {
       skyTop: 0x1e1b4b,
-      skyHorizon: 0x4c1d95,
+      skyHorizon: 0x3b256b,
       skyBottom: 0x17143b,
       fogColor: 0x2e1f5e,
       moonColor: 0xfde047,
-      auroraColor: 0xc084fc,
-      auroraStrength: 0.45,
-      weather: 'stardust',
-      weatherIntensity: 0.4
+      auroraStrength: 0,
+      starOpacity: 0.2,
+      weather: 'none',
+      weatherIntensity: 0
     };
   }
 
   onSetup(ctx) {
-    this.world = new PhysicsWorld({ gravityY: -15.5, substeps: 4, iterations: 12 });
+    this.world = new PhysicsWorld({ gravityY: -10.2, substeps: 4, iterations: 12 });
     this.placedBodies = [];
     this.pieceQueue = [];
     this.currentPieceType = null;
     this.ghostMesh = null;
     this.aimX = 0;
     this.aimAngle = 0;
+    this.dropY = 3.9;
     this.dropCooldown = 0;
     this.holdTimer = 0;
-    this.targetHoldSec = 2.6;
+    this.targetHoldSec = 2.0;
     this.needHeightY = null;
     this.failedResetting = false;
 
-    // Subtle drop guide rail at top
-    const rail = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.05, 0.05, 11.5, 8),
-      new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.35 })
-    );
-    rail.rotation.z = Math.PI / 2;
-    rail.position.set(0, 7.2, 0);
-    this.group.add(rail);
-
+    // Clean vertical alignment guide under hovering piece
     this.dropLine = new THREE.Mesh(
-      new THREE.BoxGeometry(0.05, 6.2, 0.05),
-      new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.24 })
+      new THREE.BoxGeometry(0.05, 5.2, 0.05),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.25 })
     );
-    this.dropLine.position.set(0, 4.1, -0.15);
+    this.dropLine.position.set(0, 2.8, -0.15);
     this.group.add(this.dropLine);
 
     this._dom = ctx.engine.renderer.domElement;
@@ -276,63 +269,70 @@ export class PhysicsShapeBalanceGame extends MiniGame {
     this.failedResetting = false;
 
     const rounds = [
-      // 0: Classic platform stack
+      // 0: Wide, super friendly starter stack
       {
-        title: 'Stack all 5 shapes so they stay balanced!',
+        title: 'Stack all 4 shapes gently on the platform!',
         setup: () => {
-          this._addPlatform(0, 0.7, 6.2, 0.6, 0x475569);
+          this._addPlatform(0, 0.7, 7.6, 0.65, 0x475569);
         },
-        pieces: ['plank', 'cube', 'cube', 'plank', 'triangle']
+        pieces: ['plank', 'cube', 'cube', 'triangle']
       },
-      // 1: Twin Pillars Bridge!
+      // 1: Wide Twin Pillars Bridge!
       {
         title: 'Bridge the two pillars and stack the shapes!',
         setup: () => {
-          this._addPlatform(-2.2, 0.9, 1.6, 1.0, 0x0ea5e9);
-          this._addPlatform(2.2, 0.9, 1.6, 1.0, 0x0ea5e9);
+          this._addPlatform(-2.0, 0.9, 2.1, 1.0, 0x0ea5e9);
+          this._addPlatform(2.0, 0.9, 2.1, 1.0, 0x0ea5e9);
         },
-        pieces: ['plank', 'plank', 'cube', 'lshape', 'triangle']
+        pieces: ['plank', 'cube', 'cube', 'triangle']
       },
-      // 2: Balancing Seesaw!
+      // 2: Gentle Stabilized Seesaw!
       {
-        title: 'Balance the tilting seesaw by placing shapes on both sides!',
+        title: 'Balance shapes on both sides of the seesaw!',
         setup: () => {
           const tri = new THREE.Mesh(
-            new THREE.ConeGeometry(0.85, 1.4, 3),
+            new THREE.ConeGeometry(0.85, 1.35, 3),
             new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.45 })
           );
           tri.position.set(0, 0.9, -0.2);
           this.roundGroup.add(tri);
 
-          const beam = this.world.addBox(0, 1.7, 7.6, 0.42, { density: 1.4, friction: 0.78, restitution: 0.1 });
+          const beam = this.world.addBox(0, 1.65, 8.2, 0.46, {
+            density: 2.2,
+            friction: 0.88,
+            restitution: 0.04,
+            angularDamping: 0.24
+          });
           const beamMesh = new THREE.Mesh(
-            new THREE.BoxGeometry(7.6, 0.42, 1.25),
+            new THREE.BoxGeometry(8.2, 0.46, 1.25),
             new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.5 })
           );
           beamMesh.receiveShadow = true;
           this.roundGroup.add(beamMesh);
           beam.mesh = beamMesh;
-          this.world.addPinJoint(beam, 0, 1.7);
-          // Safety stop blocks below seesaw ends so it tilts without flipping 360
-          this._addPlatform(-3.6, 0.3, 0.8, 0.5, 0x475569);
-          this._addPlatform(3.6, 0.3, 0.8, 0.5, 0x475569);
+          this.world.addPinJoint(beam, 0, 1.65);
+          // Friendly close safety bumpers so seesaw only tilts gently!
+          this._addPlatform(-3.5, 0.9, 0.9, 0.6, 0x475569);
+          this._addPlatform(3.5, 0.9, 0.9, 0.6, 0x475569);
         },
-        pieces: ['cube', 'cube', 'tshape', 'lshape', 'triangle']
+        pieces: ['cube', 'cube', 'plank', 'triangle']
       },
-      // 3: Keep the Circle Safe!
+      // 3: Keep the Yellow Circle Cozy!
       {
-        title: 'Trap the yellow circle so it does not roll off!',
+        title: 'Place blocks and keep the yellow circle safe!',
         setup: () => {
-          this._addPlatform(0, 0.7, 5.4, 0.6, 0x475569);
+          this._addPlatform(0, 0.7, 6.8, 0.65, 0x475569);
+          this._addPlatform(-3.2, 1.35, 0.45, 0.9, 0x64748b);
+          this._addPlatform(3.2, 1.35, 0.45, 0.9, 0x64748b);
         },
-        pieces: ['lshape', 'lshape', 'circle', 'plank', 'triangle']
+        pieces: ['plank', 'lshape', 'circle', 'cube', 'triangle']
       },
-      // 4: Tall Skyscraper!
+      // 4: Friendly Star Tower!
       {
-        title: 'Build a tower past the golden star line!',
+        title: 'Stack shapes up to reach the golden star line!',
         setup: () => {
-          this._addPlatform(0, 0.7, 5.2, 0.6, 0x6366f1);
-          this.needHeightY = 4.6;
+          this._addPlatform(0, 0.7, 6.6, 0.65, 0x6366f1);
+          this.needHeightY = 3.9;
           const line = new THREE.Mesh(
             new THREE.BoxGeometry(9.6, 0.09, 0.1),
             new THREE.MeshBasicMaterial({ color: 0xfacc15 })
@@ -340,7 +340,7 @@ export class PhysicsShapeBalanceGame extends MiniGame {
           line.position.set(0, this.needHeightY, 0.45);
           this.roundGroup.add(line);
         },
-        pieces: level >= 3 ? ['plank', 'cube', 'tshape', 'lshape', 'cube', 'triangle'] : ['plank', 'cube', 'cube', 'plank', 'triangle']
+        pieces: level >= 3 ? ['plank', 'cube', 'cube', 'lshape', 'cube', 'triangle'] : ['plank', 'cube', 'cube', 'plank', 'triangle']
       }
     ];
 
@@ -376,10 +376,18 @@ export class PhysicsShapeBalanceGame extends MiniGame {
       emissiveIntensity: 0.22
     });
     this.ghostMesh = def.buildMesh(mat);
-    this.ghostMesh.position.set(this.aimX, 7.2, 0);
+    this.ghostMesh.position.set(this.aimX, this.dropY, 0);
     this.roundGroup.add(this.ghostMesh);
     this.dropLine.visible = true;
     this._syncHUD();
+  }
+
+  _computeGentleDropY() {
+    let highest = 1.6;
+    for (const b of this.placedBodies) {
+      if (b.aabb.maxY > highest) highest = b.aabb.maxY;
+    }
+    return Math.min(7.1, Math.max(3.6, highest + 1.8));
   }
 
   _rotatePiece() {
@@ -394,8 +402,9 @@ export class PhysicsShapeBalanceGame extends MiniGame {
     const type = this.pieceQueue.shift();
     const def = PIECE_DEFS[type];
     const rawShapes = def.buildShapes();
+    const spawnY = this.dropY;
 
-    // Rotate shapes around local origin before placing at (aimX, 7.2)
+    // Rotate shapes around local origin before placing at (aimX, spawnY)
     const cos = Math.cos(this.aimAngle);
     const sin = Math.sin(this.aimAngle);
     const worldShapes = rawShapes.map((s) => {
@@ -403,7 +412,7 @@ export class PhysicsShapeBalanceGame extends MiniGame {
         return {
           type: 'circle',
           x: this.aimX + s.x * cos - s.y * sin,
-          y: 7.2 + s.x * sin + s.y * cos,
+          y: spawnY + s.x * sin + s.y * cos,
           r: s.r
         };
       }
@@ -411,22 +420,24 @@ export class PhysicsShapeBalanceGame extends MiniGame {
         type: 'poly',
         verts: s.verts.map((v) => ({
           x: this.aimX + v.x * cos - v.y * sin,
-          y: 7.2 + v.x * sin + v.y * cos
+          y: spawnY + v.x * sin + v.y * cos
         }))
       };
     });
 
     const body = this.world.addCompoundFromWorldShapes(worldShapes, {
-      density: 1.35,
-      friction: 0.72,
-      restitution: 0.14
+      density: 1.4,
+      friction: 0.86,
+      restitution: 0.04,
+      angularDamping: 0.14,
+      linearDamping: 0.03
     });
 
     // Build visual mesh in body-local coordinates so rotation matches true center of mass!
     const mat = new THREE.MeshStandardMaterial({
       color: def.color,
-      roughness: 0.35,
-      metalness: 0.12
+      roughness: 0.38,
+      metalness: 0.1
     });
     const wrapper = new THREE.Group();
     const inner = def.buildMesh(mat);
@@ -436,8 +447,7 @@ export class PhysicsShapeBalanceGame extends MiniGame {
         o.receiveShadow = true;
       }
     });
-    // Offset inner by difference between original drop point (aimX, 7.2) and computed COM (body.x, body.y)
-    inner.position.set(this.aimX - body.x, 7.2 - body.y, 0);
+    inner.position.set(this.aimX - body.x, spawnY - body.y, 0);
     inner.rotation.z = this.aimAngle;
     wrapper.add(inner);
     wrapper.position.set(body.x, body.y, 0);
@@ -496,9 +506,11 @@ export class PhysicsShapeBalanceGame extends MiniGame {
       const right = this.isKeyDown('ArrowRight') || this.isKeyDown('KeyD');
       if (left) this.aimX = Math.max(-5.2, this.aimX - dt * 5.8);
       if (right) this.aimX = Math.min(5.2, this.aimX + dt * 5.8);
+      const targetDropY = this._computeGentleDropY();
+      this.dropY += (targetDropY - this.dropY) * Math.min(1, dt * 6);
       if (this.ghostMesh) {
-        this.ghostMesh.position.x = this.aimX;
-        this.dropLine.position.x = this.aimX;
+        this.ghostMesh.position.set(this.aimX, this.dropY, 0);
+        this.dropLine.position.set(this.aimX, this.dropY * 0.5, -0.15);
       }
     }
 

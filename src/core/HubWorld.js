@@ -253,16 +253,16 @@ export class HubWorld {
 
         void main() {
           vec2 p = vWorldPos.xz;
-          float w1 = sin(p.x * 0.24 + uTime * 1.15) * cos(p.y * 0.22 - uTime * 0.85);
-          float w2 = sin((p.x - p.y) * 0.38 - uTime * 1.45) * 0.5;
+          float w1 = sin(p.x * 0.18 + uTime * 0.65) * cos(p.y * 0.16 - uTime * 0.5);
+          float w2 = sin((p.x - p.y) * 0.28 - uTime * 0.85) * 0.45;
           float wave = (w1 + w2) * 0.5 + 0.5;
 
-          vec3 base = mix(uSeaColor, uSeaEmissive * 1.35 + uSeaColor * 0.5, wave * 0.62);
+          vec3 base = mix(uSeaColor, uSeaEmissive * 1.2 + uSeaColor * 0.55, wave * 0.52);
 
-          // Crisp water foam crest sparkles & moonlight/sunlight glints
-          float glint = pow(clamp(sin(p.x * 0.85 + uTime * 2.1) * cos(p.y * 0.78 - uTime * 1.7), 0.0, 1.0), 8.0);
-          float crest = smoothstep(0.76, 0.96, wave) * 0.22;
-          base += uSunColor * (glint * 0.34 + crest * 0.28);
+          // Gentle serene shimmer highlights (calm & non-distracting)
+          float glint = pow(clamp(sin(p.x * 0.5 + uTime * 1.0) * cos(p.y * 0.48 - uTime * 0.85), 0.0, 1.0), 12.0);
+          float crest = smoothstep(0.8, 0.98, wave) * 0.14;
+          base += uSunColor * (glint * 0.16 + crest * 0.18);
 
           // Soft distance fade into sky horizon fog
           float dist = length(vWorldPos.xz - cameraPosition.xz);
@@ -428,13 +428,13 @@ export class HubWorld {
 
       const atmo = ISLAND_ATMOSPHERES[def.id] || ISLAND_ATMOSPHERES.center;
       if (atmo.weather && atmo.weather !== 'none') {
-        const baseCount = def.id === 'christmas' ? 220 : def.id === 'police' ? 180 : 120;
-        const scaledCount = Math.max(36, Math.round(baseCount * this.engine.getParticleScale()));
+        const baseCount = def.id === 'christmas' ? 140 : def.id === 'police' ? 115 : 48;
+        const scaledCount = Math.max(24, Math.round(baseCount * this.engine.getParticleScale()));
         const emitter = new WeatherEmitter({
           type: atmo.weather,
           count: scaledCount,
-          radius: island.radius + 1.8,
-          opacityScale: 0.92
+          radius: island.radius + 1.5,
+          opacityScale: def.id === 'spooky' ? 0.55 : 0.78
         });
         emitter.setCenter(island.x, island.z);
         this.weatherGroup.add(emitter.points);
@@ -565,15 +565,27 @@ export class HubWorld {
       }
     }
 
-    // Island welcome sign placed neatly on the outer crest so it never blocks game stations
+    // Creative themed island welcome signboard placed neatly on the outer crest
+    const islandEmojis = {
+      center: '✨',
+      spooky: '🎃',
+      police: '🚓',
+      avatar: '🌀',
+      christmas: '🎄',
+      blocks: '🧱',
+      george: '🍌',
+      physics: '🧩'
+    };
     const sign = MeshFactory.createBlockTile(island.signTitle, {
-      width: 3.6,
-      height: 0.98,
-      depth: 0.2,
+      width: 4.1,
+      height: 1.24,
+      depth: 0.24,
       color: island.rimColor,
       bg: '#0f172a',
       fg: '#ffffff',
-      border: `#${island.accent.toString(16).padStart(6, '0')}`
+      border: `#${island.accent.toString(16).padStart(6, '0')}`,
+      emoji: islandEmojis[island.id] || '',
+      themeStyle: island.id
     });
     if (island.id === 'center') {
       sign.position.set(0, 3.85, -0.5);
@@ -1122,14 +1134,15 @@ export class HubWorld {
         station.add(prop);
 
         const sign = MeshFactory.createBlockTile(meta.title.toUpperCase(), {
-          width: 2.65,
-          height: 1.0,
-          depth: 0.16,
+          width: 2.8,
+          height: 1.12,
+          depth: 0.2,
           color: padColor,
           bg: '#0f172a',
           fg: '#ffffff',
           border: meta.color || '#fbbf24',
-          subtext: meta.splitScreen ? '2P SPLIT-SCREEN' : meta.category.toUpperCase()
+          subtext: `${meta.icon || '⭐'} ${meta.splitScreen ? '2P SPLIT-SCREEN' : meta.category.toUpperCase()}`,
+          themeStyle: islandId
         });
         sign.position.set(0, 2.65, 0);
         station.add(sign);
@@ -1496,8 +1509,12 @@ export class HubWorld {
 
     const domAtmo = ISLAND_ATMOSPHERES[primaryId] || ISLAND_ATMOSPHERES.center;
     const domWeight = weights.find((w) => w.id === primaryId)?.weight ?? 1;
-    const baseOpacity = primaryId === 'center' ? 0.3 : primaryId === 'christmas' ? 0.95 : 0.78;
-    this.engine.setWeather(domAtmo.weather, baseOpacity * Math.max(0.35, domWeight), { immediate });
+    if (domAtmo.weather && domAtmo.weather !== 'none') {
+      const baseOpacity = primaryId === 'christmas' ? 0.65 : primaryId === 'police' ? 0.55 : 0.35;
+      this.engine.setWeather(domAtmo.weather, baseOpacity * Math.max(0.35, domWeight), { immediate });
+    } else {
+      this.engine.setWeather('none', 0, { immediate });
+    }
     if (this.audio && this.audio.setAmbientTheme) {
       this.audio.setAmbientTheme(primaryId);
     }
@@ -1719,16 +1736,16 @@ export class HubWorld {
 
     for (const sk of this._skeletons) {
       if (sk.userData.leftArm && sk.userData.rightArm) {
-        sk.userData.leftArm.rotation.z = 0.55 + Math.sin(elapsed * 5.2) * 0.42;
-        sk.userData.rightArm.rotation.z = -0.55 - Math.sin(elapsed * 5.2) * 0.42;
+        sk.userData.leftArm.rotation.z = 0.55 + Math.sin(elapsed * 2.8) * 0.32;
+        sk.userData.rightArm.rotation.z = -0.55 - Math.sin(elapsed * 2.8) * 0.32;
       }
     }
 
     for (const c of this._cruisers) {
-      const redOn = Math.sin(elapsed * 11) > 0;
+      const redOn = Math.sin(elapsed * 4.5) > 0;
       if (c.userData.redLight && c.userData.blueLight) {
-        c.userData.redLight.emissiveIntensity = redOn ? 2.2 : 0.2;
-        c.userData.blueLight.emissiveIntensity = redOn ? 0.2 : 2.2;
+        c.userData.redLight.emissiveIntensity = redOn ? 1.5 : 0.2;
+        c.userData.blueLight.emissiveIntensity = redOn ? 0.2 : 1.5;
       }
     }
 

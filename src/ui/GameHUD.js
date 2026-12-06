@@ -1,3 +1,5 @@
+import { inferAtmosphereId } from '../core/Atmospheres.js';
+
 /**
  * Minimal, huge-target in-game HUD built specifically for a 4-year-old:
  * - Big Home button
@@ -186,6 +188,9 @@ export class GameHUD {
   showGameHUD(meta, totalRounds, level) {
     const labels = { 1: 'Easy', 2: 'Smart', 3: 'Master', 4: 'Genius' };
     const levelLabel = labels[level] || 'Smart';
+    const themeId = inferAtmosphereId(meta.themes);
+    this.root.dataset.theme = themeId;
+    this.victoryEl.dataset.theme = themeId;
     this.titleEl.textContent = `${meta.icon} ${meta.title} • ${levelLabel}`;
     this.setRoundProgress(0, totalRounds);
     this.setChoices([]);

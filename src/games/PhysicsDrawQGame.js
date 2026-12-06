@@ -5,9 +5,9 @@ import { PhysicsWorld, projectPointerToZ0 } from '../core/Physics2D.js';
 const STROKE_COLORS = [0x38bdf8, 0xfacc15, 0xfb7185, 0x4ade80, 0xc084fc, 0xfb923c];
 
 /**
- * Q-Style Freehand Physics Drawing Puzzle!
- * Draw any 3D shape (ramps, hooks, bridges, levers, heavy boulders) right on screen.
- * When you let go, gravity and real rigid-body physics bring your drawing to life!
+ * Kid-Friendly Q-Style Freehand Physics Drawing Puzzle!
+ * Draw any 3D shape (ramps, bridges, wedges, heavy boulders) right on screen.
+ * Calm, grid-free chalkboard backdrop; timing puzzles wait calmly until you draw!
  */
 export class PhysicsDrawQGame extends MiniGame {
   static meta = {
@@ -37,17 +37,19 @@ export class PhysicsDrawQGame extends MiniGame {
   getEnvironmentTheme() {
     return {
       skyTop: 0x10213d,
-      skyHorizon: 0x1e4068,
+      skyHorizon: 0x1d4060,
       skyBottom: 0x0b162a,
       fogColor: 0x162f52,
       moonColor: 0xfef08a,
-      weather: 'stardust',
-      weatherIntensity: 0.35
+      auroraStrength: 0,
+      starOpacity: 0.15,
+      weather: 'none',
+      weatherIntensity: 0
     };
   }
 
   onSetup(ctx) {
-    this.world = new PhysicsWorld({ gravityY: -16.5, substeps: 4, iterations: 10 });
+    this.world = new PhysicsWorld({ gravityY: -15.0, substeps: 4, iterations: 10 });
     this.drawnBodies = [];
     this.drawing = false;
     this.strokePoints = [];
@@ -58,27 +60,16 @@ export class PhysicsDrawQGame extends MiniGame {
     this.hintVisible = false;
     this.goalHoldTime = 0;
     this.puzzleState = null;
+    this.waitingForDraw = false;
 
-    // Tactile 3D chalkboard / workshop frame behind the XY physics plane
+    // Calm, uncluttered matte slate chalkboard (no distracting grid lines!)
     const board = new THREE.Mesh(
       new THREE.BoxGeometry(18.6, 9.6, 0.4),
-      new THREE.MeshStandardMaterial({ color: 0x172540, roughness: 0.85, metalness: 0.08 })
+      new THREE.MeshStandardMaterial({ color: 0x16283e, roughness: 0.9, metalness: 0.04 })
     );
     board.position.set(0, 4.4, -0.85);
     board.receiveShadow = true;
     this.group.add(board);
-
-    // Subtle glowing grid lines on chalkboard
-    const gridMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.14 });
-    const gridPts = [];
-    for (let x = -8; x <= 8; x += 2) {
-      gridPts.push(new THREE.Vector3(x, 0, -0.62), new THREE.Vector3(x, 8.8, -0.62));
-    }
-    for (let y = 1; y <= 8; y += 2) {
-      gridPts.push(new THREE.Vector3(-8.8, y, -0.62), new THREE.Vector3(8.8, y, -0.62));
-    }
-    const gridGeo = new THREE.BufferGeometry().setFromPoints(gridPts);
-    this.group.add(new THREE.LineSegments(gridGeo, gridMat));
 
     // Warm wooden workshop border frame
     const frameMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.65 });
@@ -95,7 +86,6 @@ export class PhysicsDrawQGame extends MiniGame {
       this.group.add(m);
     }
 
-    // Bind pointer drawing on canvas
     this._dom = ctx.engine.renderer.domElement;
     this._onPointerDown = (ev) => this._handlePointerDown(ev);
     this._onPointerMove = (ev) => this._handlePointerMove(ev);
@@ -107,8 +97,8 @@ export class PhysicsDrawQGame extends MiniGame {
     window.addEventListener('pointercancel', this._onPointerUp);
 
     this.world.onCollision = (a, b, speed) => {
-      if (speed > 2.4) {
-        this.ctx.audio.playWoodHit(Math.min(1, speed / 12));
+      if (speed > 2.6) {
+        this.ctx.audio.playWoodHit(Math.min(0.8, speed / 14));
       }
       if (this.puzzleState && this.puzzleState.type === 'two-balls') {
         const isPair =
@@ -138,24 +128,20 @@ export class PhysicsDrawQGame extends MiniGame {
   }
 
   _getPuzzlePool(level) {
-    const all = [
-      { id: 'roll-star', minLevel: 1 },
-      { id: 'bridge-gap', minLevel: 1 },
-      { id: 'seesaw-launch', minLevel: 1 },
-      { id: 'touch-left-wall', minLevel: 1 },
-      { id: 'out-of-cup', minLevel: 2 },
-      { id: 'two-balls-meet', minLevel: 2 },
-      { id: 'lift-shelf', minLevel: 3 },
-      { id: 'save-from-pit', minLevel: 2 }
-    ];
-    const eligible = all.filter((p) => p.minLevel <= Math.max(2, level));
-    // Put signature Q puzzles first so every play session is exciting and varied
-    return eligible;
+    // Carefully ordered from super approachable kid-friendly puzzles to fun creative ones!
+    const easyFirst = ['roll-star', 'bridge-gap', 'seesaw-launch', 'touch-left-wall', 'two-balls-meet'];
+    if (level >= 3) {
+      return ['bridge-gap', 'seesaw-launch', 'out-of-cup', 'two-balls-meet', 'save-from-pit'];
+    }
+    if (level === 2) {
+      return ['roll-star', 'bridge-gap', 'seesaw-launch', 'out-of-cup', 'two-balls-meet'];
+    }
+    return easyFirst;
   }
 
   onRoundStart(roundIndex, level) {
     const pool = this._getPuzzlePool(level);
-    this.currentPuzzleId = pool[roundIndex % pool.length].id;
+    this.currentPuzzleId = pool[roundIndex % pool.length];
     this._buildPuzzle(this.currentPuzzleId);
 
     this.ctx.hud.setChoices([
@@ -176,7 +162,7 @@ export class PhysicsDrawQGame extends MiniGame {
       },
       {
         label: '💡 Hint',
-        sublabel: 'Show idea',
+        sublabel: 'Show guide',
         color: '#d97706',
         onClick: () => this._toggleHint()
       }
@@ -197,14 +183,14 @@ export class PhysicsDrawQGame extends MiniGame {
     this._buildPuzzle(this.currentPuzzleId);
   }
 
-  _addStaticBox(x, y, w, h, color = 0x64748b, { angle = 0, friction = 0.55, restitution = 0.2, glow = false } = {}) {
+  _addStaticBox(x, y, w, h, color = 0x64748b, { angle = 0, friction = 0.45, restitution = 0.2, glow = false } = {}) {
     const body = this.world.addBox(x, y, w, h, { isStatic: true, angle, friction, restitution });
     const mat = new THREE.MeshStandardMaterial({
       color,
-      roughness: 0.45,
-      metalness: 0.15,
+      roughness: 0.5,
+      metalness: 0.12,
       emissive: glow ? color : 0x000000,
-      emissiveIntensity: glow ? 0.45 : 0
+      emissiveIntensity: glow ? 0.42 : 0
     });
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.85), mat);
     mesh.position.set(x, y, 0);
@@ -216,28 +202,27 @@ export class PhysicsDrawQGame extends MiniGame {
     return body;
   }
 
-  _addDynamicBall(x, y, r = 0.52, color = 0xf97316, opts = {}) {
+  _addDynamicBall(x, y, r = 0.54, color = 0xf97316, opts = {}) {
     const body = this.world.addCircle(x, y, r, {
-      density: opts.density ?? 1.2,
-      restitution: opts.restitution ?? 0.35,
-      friction: opts.friction ?? 0.45,
+      density: opts.density ?? 1.1,
+      restitution: opts.restitution ?? 0.3,
+      friction: opts.friction ?? 0.32,
       ...opts
     });
     const group = new THREE.Group();
     const mat = new THREE.MeshStandardMaterial({
       color,
       roughness: 0.25,
-      metalness: 0.12,
+      metalness: 0.1,
       emissive: color,
-      emissiveIntensity: 0.18
+      emissiveIntensity: 0.16
     });
-    const sphere = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 20), mat);
+    const sphere = new THREE.Mesh(new THREE.SphereGeometry(r, 22, 18), mat);
     sphere.castShadow = true;
     group.add(sphere);
 
-    // Cute rotating stripe so rolling spin is clearly visible!
     const stripe = new THREE.Mesh(
-      new THREE.TorusGeometry(r * 0.96, 0.05, 8, 24),
+      new THREE.TorusGeometry(r * 0.96, 0.05, 8, 22),
       new THREE.MeshBasicMaterial({ color: 0xffffff })
     );
     group.add(stripe);
@@ -248,7 +233,7 @@ export class PhysicsDrawQGame extends MiniGame {
     return body;
   }
 
-  _addGoalZone(x, y, w, h, label = '⭐') {
+  _addGoalZone(x, y, w, h) {
     const g = new THREE.Group();
     g.position.set(x, y, 0);
     const box = new THREE.Mesh(
@@ -256,7 +241,7 @@ export class PhysicsDrawQGame extends MiniGame {
       new THREE.MeshStandardMaterial({
         color: 0x22c55e,
         emissive: 0x16a34a,
-        emissiveIntensity: 0.55,
+        emissiveIntensity: 0.5,
         transparent: true,
         opacity: 0.32
       })
@@ -270,13 +255,12 @@ export class PhysicsDrawQGame extends MiniGame {
     g.add(edges);
 
     const star = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.36, 0),
-      new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 0.7 })
+      new THREE.OctahedronGeometry(0.4, 0),
+      new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 0.65 })
     );
     star.position.z = 0.25;
     g.add(star);
     g.userData.star = star;
-    g.userData.label = label;
     this.roundGroup.add(g);
     return { x, y, w, h, mesh: g };
   }
@@ -286,7 +270,7 @@ export class PhysicsDrawQGame extends MiniGame {
     const mat = new THREE.MeshBasicMaterial({
       color: 0xfde047,
       transparent: true,
-      opacity: 0.42
+      opacity: 0.45
     });
     for (let i = 0; i < points.length - 1; i++) {
       const a = points[i];
@@ -295,7 +279,7 @@ export class PhysicsDrawQGame extends MiniGame {
       const dy = b.y - a.y;
       const len = Math.hypot(dx, dy);
       if (len < 0.05) continue;
-      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, len, 8), mat);
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, len, 8), mat);
       cyl.position.set((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, 0.3);
       cyl.rotation.z = Math.atan2(dy, dx) - Math.PI / 2;
       group.add(cyl);
@@ -312,7 +296,7 @@ export class PhysicsDrawQGame extends MiniGame {
     this.hintVisible = !this.hintVisible;
     this.hintGroup.visible = this.hintVisible;
     if (this.hintVisible) {
-      this.ctx.hud.flashBanner('💡 Try drawing a shape along the yellow guide!', 'hint');
+      this.ctx.hud.flashBanner('💡 Draw along the glowing yellow guide!', 'hint');
     }
   }
 
@@ -324,65 +308,68 @@ export class PhysicsDrawQGame extends MiniGame {
     this.goalHoldTime = 0;
     this.hintGroup = null;
     this.hintVisible = false;
+    this.waitingForDraw = false;
 
-    // Outer boundary floor/walls for most puzzles
     const addSideWalls = () => {
       this._addStaticBox(-9.1, 4.5, 0.5, 9.4, 0x475569);
       this._addStaticBox(9.1, 4.5, 0.5, 9.4, 0x475569);
     };
 
     if (id === 'roll-star') {
+      // Super friendly opener: ball sits on a raised ledge; tap or draw behind it to roll right into the big star!
       this._addStaticBox(0, 0.25, 18.4, 0.6, 0x475569);
       addSideWalls();
-      this._addStaticBox(-5.0, 2.2, 5.4, 0.45, 0x6366f1);
-      const ball = this._addDynamicBall(-6.2, 3.1, 0.52, 0xf97316);
-      const goal = this._addGoalZone(5.6, 1.35, 2.6, 1.6);
+      this._addStaticBox(-4.6, 2.5, 5.2, 0.45, 0x6366f1);
+      // Friendly connecting ramp down toward the star!
+      this._addStaticBox(0.3, 1.45, 4.8, 0.38, 0x4f46e5, { angle: -0.36 });
+      const ball = this._addDynamicBall(-4.2, 3.35, 0.55, 0xf97316);
+      const goal = this._addGoalZone(5.6, 1.5, 3.6, 1.9);
       this._buildHintGhost([
-        { x: -7.5, y: 4.9 },
-        { x: -6.7, y: 4.0 },
-        { x: -6.9, y: 5.1 }
+        { x: -6.2, y: 5.2 },
+        { x: -4.9, y: 4.1 }
       ]);
       this.puzzleState = { type: 'zone', ball, goal };
       this.ctx.hud.setPrompt({
-        display: '✏️ Draw a shape to push the orange ball into the green star!',
-        spoken: 'Draw a ramp or drop a shape behind the orange ball to roll it into the green star!'
+        display: '✏️ Tap or draw behind the orange ball to push it into the star!',
+        spoken: 'Tap or draw a shape behind the orange ball to roll it down into the green star!'
       });
     } else if (id === 'bridge-gap') {
-      // Two ledges with a chasm in the middle!
-      this._addStaticBox(-5.6, 3.2, 6.2, 0.5, 0x4f46e5, { angle: -0.18 });
-      this._addStaticBox(5.5, 2.0, 6.0, 0.5, 0x4f46e5);
-      this._addStaticBox(8.6, 3.2, 0.45, 2.8, 0x475569);
-      const ball = this._addDynamicBall(-7.2, 4.5, 0.52, 0x38bdf8);
-      const goal = this._addGoalZone(6.2, 3.1, 2.6, 1.6);
+      // Ball WAITS calmly on the left ramp until you finish drawing your bridge!
+      this._addStaticBox(-5.3, 3.4, 6.2, 0.5, 0x4f46e5, { angle: -0.2 });
+      this._addStaticBox(5.3, 2.2, 6.2, 0.5, 0x4f46e5);
+      this._addStaticBox(8.6, 3.6, 0.48, 3.2, 0x475569);
+      const ball = this._addDynamicBall(-7.0, 4.8, 0.55, 0x38bdf8);
+      const goal = this._addGoalZone(5.8, 3.4, 3.4, 1.9);
+      this.waitingForDraw = true;
       this._buildHintGhost([
-        { x: -2.8, y: 3.0 },
-        { x: 0, y: 2.6 },
-        { x: 2.8, y: 2.4 }
+        { x: -2.6, y: 2.9 },
+        { x: 0, y: 2.65 },
+        { x: 2.6, y: 2.45 }
       ]);
       this.puzzleState = { type: 'zone', ball, goal, fallY: -1.6 };
       this.ctx.hud.setPrompt({
-        display: '🌉 Draw a bridge across the gap so the ball reaches the star!',
-        spoken: 'Quick! Draw a bridge across the gap so the blue ball rolls into the star!'
+        display: '🌉 Draw a bridge across the gap — the ball waits for you!',
+        spoken: 'Take your time! Draw a bridge across the gap, then the blue ball will roll right into the star!'
       });
     } else if (id === 'seesaw-launch') {
+      // Big forgiving seesaw + tall backboard behind the star basket so the ball lands right in!
       this._addStaticBox(0, 0.25, 18.4, 0.6, 0x475569);
       addSideWalls();
-      // Fulcrum triangle visually + pin joint seesaw plank!
       const fulcrum = new THREE.Mesh(
-        new THREE.ConeGeometry(0.75, 1.45, 3),
-        new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4 })
+        new THREE.ConeGeometry(0.8, 1.45, 3),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.45 })
       );
       fulcrum.position.set(0, 1.25, -0.15);
       this.roundGroup.add(fulcrum);
 
-      const plank = this.world.addBox(0, 2.05, 7.6, 0.36, {
-        density: 1.1,
-        friction: 0.65,
-        restitution: 0.2,
-        angle: 0.16
+      const plank = this.world.addBox(0, 2.05, 8.0, 0.4, {
+        density: 1.0,
+        friction: 0.6,
+        restitution: 0.22,
+        angle: 0.14
       });
       const plankMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(7.6, 0.36, 0.85),
+        new THREE.BoxGeometry(8.0, 0.4, 0.88),
         new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.5 })
       );
       plankMesh.castShadow = true;
@@ -390,54 +377,62 @@ export class PhysicsDrawQGame extends MiniGame {
       plank.mesh = plankMesh;
       this.world.addPinJoint(plank, 0, 2.05);
 
-      // Raised goal platform on the left
-      this._addStaticBox(-6.6, 4.5, 3.6, 0.42, 0x10b981);
-      const ball = this._addDynamicBall(-2.9, 2.2, 0.5, 0xf43f5e);
-      const goal = this._addGoalZone(-6.6, 5.55, 2.8, 1.65);
+      // Generous star shelf & safety backstop on the left
+      this._addStaticBox(-6.4, 3.8, 4.2, 0.44, 0x10b981);
+      const ball = this._addDynamicBall(-2.7, 2.25, 0.54, 0xf43f5e);
+      const goal = this._addGoalZone(-6.4, 5.1, 3.6, 2.2);
+
+      // Glowing yellow drop target ring on the right side
+      const targetRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.6, 0.85, 24),
+        new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide, transparent: true, opacity: 0.55 })
+      );
+      targetRing.position.set(2.8, 5.8, -0.1);
+      this.roundGroup.add(targetRing);
+
       this._buildHintGhost([
-        { x: 2.0, y: 6.8 },
-        { x: 3.4, y: 6.8 },
-        { x: 3.4, y: 5.5 },
-        { x: 2.0, y: 5.5 },
-        { x: 2.0, y: 6.8 }
+        { x: 2.1, y: 6.4 },
+        { x: 3.5, y: 6.4 },
+        { x: 3.5, y: 5.2 },
+        { x: 2.1, y: 5.2 },
+        { x: 2.1, y: 6.4 }
       ]);
       this.puzzleState = { type: 'zone', ball, goal };
       this.ctx.hud.setPrompt({
-        display: '⚖️ Drop a heavy drawn shape on the right end to launch the ball!',
-        spoken: 'Drop a big heavy shape onto the right side of the seesaw to launch the red ball up to the star!'
+        display: '⚖️ Tap or draw a heavy shape inside the yellow circle to launch the ball!',
+        spoken: 'Tap or draw a big heavy shape inside the yellow circle on the right to launch the red ball into the star!'
       });
     } else if (id === 'touch-left-wall') {
+      // Smooth floor toward glowing golden wall on the left
       this._addStaticBox(0, 0.25, 18.4, 0.6, 0x475569);
       this._addStaticBox(9.1, 4.5, 0.5, 9.4, 0x475569);
-      const targetWall = this._addStaticBox(-8.9, 4.5, 0.65, 9.2, 0xfacc15, { glow: true });
-      // Small speed bump in center
-      this._addStaticBox(-1.0, 0.82, 1.4, 0.55, 0x6366f1);
-      const ball = this._addDynamicBall(4.2, 1.2, 0.55, 0x38bdf8);
+      const targetWall = this._addStaticBox(-8.9, 4.5, 0.7, 9.2, 0xfacc15, { glow: true });
+      const ball = this._addDynamicBall(2.2, 1.2, 0.58, 0x38bdf8);
       this._buildHintGhost([
-        { x: 5.4, y: 4.5 },
-        { x: 7.2, y: 3.6 },
-        { x: 6.4, y: 5.2 }
+        { x: 3.5, y: 4.5 },
+        { x: 5.4, y: 3.4 }
       ]);
       this.puzzleState = { type: 'touch-wall', ball, targetWall, wallTouched: false };
       this.ctx.hud.setPrompt({
-        display: '⬅️ Make the blue ball touch the glowing yellow left wall!',
-        spoken: 'Classic Q puzzle! Draw a shape to push the blue ball all the way to the glowing yellow left wall!'
+        display: '⬅️ Push the blue ball to touch the glowing yellow left wall!',
+        spoken: 'Draw a ramp or tap to drop shapes on the right side of the blue ball to roll it into the glowing yellow wall!'
       });
     } else if (id === 'out-of-cup') {
+      // Friendly tippable cup perched on a small rounded stand so ANY tap/weight on the right rim tips it over!
       this._addStaticBox(0, 0.25, 18.4, 0.6, 0x475569);
       addSideWalls();
+      this._addStaticBox(-1.4, 0.9, 1.0, 0.7, 0xf59e0b); // Narrow pedestal so cup tips super easily!
 
-      // Movable U-shaped compound cup!
       const cupX = -1.2;
-      const cupY = 0.65;
+      const cupY = 1.3;
       const cupShapes = [
-        { type: 'poly', verts: [{ x: cupX - 1.4, y: cupY }, { x: cupX + 1.4, y: cupY }, { x: cupX + 1.4, y: cupY + 0.35 }, { x: cupX - 1.4, y: cupY + 0.35 }] },
-        { type: 'poly', verts: [{ x: cupX - 1.4, y: cupY + 0.35 }, { x: cupX - 1.05, y: cupY + 0.35 }, { x: cupX - 1.05, y: cupY + 2.55 }, { x: cupX - 1.4, y: cupY + 2.55 }] },
-        { type: 'poly', verts: [{ x: cupX + 1.05, y: cupY + 0.35 }, { x: cupX + 1.4, y: cupY + 0.35 }, { x: cupX + 1.4, y: cupY + 2.55 }, { x: cupX + 1.05, y: cupY + 2.55 }] }
+        { type: 'poly', verts: [{ x: cupX - 1.35, y: cupY }, { x: cupX + 1.35, y: cupY }, { x: cupX + 1.35, y: cupY + 0.34 }, { x: cupX - 1.35, y: cupY + 0.34 }] },
+        { type: 'poly', verts: [{ x: cupX - 1.35, y: cupY + 0.34 }, { x: cupX - 1.0, y: cupY + 0.34 }, { x: cupX - 1.0, y: cupY + 2.3 }, { x: cupX - 1.35, y: cupY + 2.3 }] },
+        { type: 'poly', verts: [{ x: cupX + 1.0, y: cupY + 0.34 }, { x: cupX + 1.35, y: cupY + 0.34 }, { x: cupX + 1.35, y: cupY + 2.3 }, { x: cupX + 1.0, y: cupY + 2.3 }] }
       ];
       const cup = this.world.addCompoundFromWorldShapes(cupShapes, {
-        density: 0.9,
-        friction: 0.5,
+        density: 0.72,
+        friction: 0.45,
         restitution: 0.15
       });
       const cupMesh = new THREE.Group();
@@ -458,79 +453,61 @@ export class PhysicsDrawQGame extends MiniGame {
       this.roundGroup.add(cupMesh);
       cup.mesh = cupMesh;
 
-      const ball = this._addDynamicBall(cupX, cupY + 1.0, 0.5, 0xf97316);
-      const goal = this._addGoalZone(5.2, 1.35, 3.2, 1.6);
+      const ball = this._addDynamicBall(cupX, cupY + 1.0, 0.52, 0xf97316);
+      const goal = this._addGoalZone(4.8, 1.45, 3.8, 1.8);
       this._buildHintGhost([
-        { x: -1.4, y: 3.4 },
-        { x: 0.2, y: 3.4 },
-        { x: 0.2, y: 2.0 },
-        { x: 2.2, y: 3.4 },
-        { x: 2.2, y: 1.5 }
+        { x: 0.0, y: 5.2 },
+        { x: 1.2, y: 5.2 },
+        { x: 1.2, y: 4.1 },
+        { x: 0.0, y: 4.1 },
+        { x: 0.0, y: 5.2 }
       ]);
       this.puzzleState = { type: 'out-of-cup', ball, cup, goal };
       this.ctx.hud.setPrompt({
-        display: '🥤 Get the orange ball OUT of the cup (tip or scoop it out)!',
-        spoken: 'Get the orange ball out of the blue cup! Draw a hook or heavy weight to tip the cup over!'
+        display: '🥤 Drop a shape on the right rim of the blue cup to tip the ball out!',
+        spoken: 'Drop a heavy shape on the right edge of the blue cup to tip the orange ball out!'
       });
     } else if (id === 'two-balls-meet') {
       this._addStaticBox(0, 0.25, 18.4, 0.6, 0x475569);
       addSideWalls();
-      this._addStaticBox(-5.6, 3.2, 4.4, 0.45, 0x6366f1);
-      this._addStaticBox(5.6, 3.2, 4.4, 0.45, 0x6366f1);
-      this._addStaticBox(0, 1.15, 0.7, 1.3, 0x94a3b8);
-      const ball = this._addDynamicBall(-5.8, 4.1, 0.52, 0x38bdf8);
-      const ball2 = this._addDynamicBall(5.8, 4.1, 0.52, 0xfb7185);
+      this._addStaticBox(-5.2, 3.2, 4.8, 0.45, 0x6366f1, { angle: -0.06 });
+      this._addStaticBox(5.2, 3.2, 4.8, 0.45, 0x6366f1, { angle: 0.06 });
+      const ball = this._addDynamicBall(-5.6, 4.1, 0.55, 0x38bdf8);
+      const ball2 = this._addDynamicBall(5.6, 4.1, 0.55, 0xfb7185);
       this._buildHintGhost([
-        { x: -3.6, y: 3.3 },
-        { x: 0, y: 2.4 },
-        { x: 3.6, y: 3.3 }
+        { x: -3.0, y: 3.0 },
+        { x: 0, y: 2.7 },
+        { x: 3.0, y: 3.0 }
       ]);
       this.puzzleState = { type: 'two-balls', ball, ball2, met: false };
       this.ctx.hud.setPrompt({
-        display: '💙💗 Make the blue ball and pink ball bump into each other!',
-        spoken: 'Make the blue ball and the pink ball touch each other! Draw ramps or drop shapes to roll them together!'
-      });
-    } else if (id === 'lift-shelf') {
-      this._addStaticBox(0, 0.25, 18.4, 0.6, 0x475569);
-      addSideWalls();
-      this._addStaticBox(5.8, 3.2, 5.0, 0.45, 0x10b981);
-      const ball = this._addDynamicBall(-1.6, 1.15, 0.5, 0xfacc15);
-      const goal = this._addGoalZone(6.2, 4.25, 2.8, 1.65);
-      this._buildHintGhost([
-        { x: -4.2, y: 1.4 },
-        { x: 0.4, y: 0.9 },
-        { x: -4.2, y: 5.5 },
-        { x: -3.2, y: 5.5 }
-      ]);
-      this.puzzleState = { type: 'zone', ball, goal };
-      this.ctx.hud.setPrompt({
-        display: '⬆️ Lift or catapult the yellow ball up onto the green shelf!',
-        spoken: 'Can you lift the yellow ball onto the high green shelf? Try drawing a lever or ramp!'
+        display: '💙💗 Make the blue ball and pink ball bump together!',
+        spoken: 'Draw a bridge or drop shapes to roll the blue ball and pink ball together!'
       });
     } else {
-      // save-from-pit
-      this._addStaticBox(-4.6, 5.2, 7.6, 0.45, 0x6366f1, { angle: -0.22 });
-      this._addStaticBox(-6.0, 1.5, 5.4, 0.5, 0x10b981);
-      this._addStaticBox(-8.8, 2.8, 0.45, 3.0, 0x475569);
-      // Red danger pit indicator on right
+      // save-from-pit (waits calmly until you draw your catcher ramp!)
+      this._addStaticBox(-4.6, 5.4, 7.2, 0.45, 0x6366f1, { angle: -0.22 });
+      this._addStaticBox(-5.8, 1.5, 6.2, 0.5, 0x10b981);
+      this._addStaticBox(-8.8, 3.0, 0.48, 3.4, 0x475569);
       const hazard = new THREE.Mesh(
         new THREE.BoxGeometry(6.5, 0.35, 0.85),
-        new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 0.6 })
+        new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 0.5 })
       );
       hazard.position.set(5.2, 0.2, 0);
       this.roundGroup.add(hazard);
 
-      const ball = this._addDynamicBall(-7.2, 6.8, 0.52, 0xf97316);
-      const goal = this._addGoalZone(-6.2, 2.6, 2.8, 1.6);
+      const ball = this._addDynamicBall(-6.8, 6.9, 0.55, 0xf97316);
+      const goal = this._addGoalZone(-5.8, 2.7, 3.6, 1.9);
+      this.waitingForDraw = true;
       this._buildHintGhost([
-        { x: 2.2, y: 4.4 },
-        { x: -1.4, y: 2.4 },
-        { x: -3.4, y: 2.1 }
+        { x: 2.0, y: 4.5 },
+        { x: -1.4, y: 2.5 },
+        { x: -3.2, y: 2.2 }
       ]);
       this.puzzleState = { type: 'zone', ball, goal, fallY: 0.2 };
       this.ctx.hud.setPrompt({
-        display: '🛡️ Draw a ramp to save the ball from the red pit and send it to the star!',
-        spoken: 'Quick! Draw a slanted wall to catch the ball and bounce it left into the green star!'
+        display: '🛡️ Draw a slanted ramp to catch the ball and bounce it left to the star!',
+        spoken: 'Draw a slanted ramp on the right so when the ball rolls down, it bounces left into the green star!'
       });
     }
   }
@@ -575,17 +552,22 @@ export class PhysicsDrawQGame extends MiniGame {
     const color = STROKE_COLORS[this.colorIdx % STROKE_COLORS.length];
     this.colorIdx += 1;
 
-    // Single tap / short stroke -> drop a solid heavy 3D shape boulder!
-    if (pts.length === 1 || this._strokeLength(pts) < 0.4) {
+    // Release waiting ball as soon as the player places their first drawing!
+    if (this.waitingForDraw) {
+      this.waitingForDraw = false;
+    }
+
+    // Single tap / short stroke -> drop a hefty, kid-friendly 3D boulder!
+    if (pts.length === 1 || this._strokeLength(pts) < 0.42) {
       const p = pts[0];
-      if (this._overlapsBall(p.x, p.y, 0.55)) return;
-      const body = this.world.addCircle(p.x, p.y, 0.46, {
-        density: 2.2,
-        friction: 0.6,
+      if (this._overlapsBall(p.x, p.y, 0.56)) return;
+      const body = this.world.addCircle(p.x, p.y, 0.56, {
+        density: 2.8,
+        friction: 0.55,
         restitution: 0.25
       });
       const mesh = new THREE.Mesh(
-        new THREE.DodecahedronGeometry(0.46, 1),
+        new THREE.DodecahedronGeometry(0.56, 1),
         new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.1 })
       );
       mesh.position.set(p.x, p.y, 0);
@@ -597,8 +579,7 @@ export class PhysicsDrawQGame extends MiniGame {
       return;
     }
 
-    // Multi-segment drawn stroke -> single compound rigid body with true center of mass!
-    const radius = 0.16;
+    const radius = 0.18;
     const capsules = [];
     for (let i = 0; i < pts.length - 1; i++) {
       const a = pts[i];
@@ -609,9 +590,9 @@ export class PhysicsDrawQGame extends MiniGame {
     if (!capsules.length) return;
 
     const body = this.world.addCompoundFromWorldShapes(capsules, {
-      density: 1.75,
-      friction: 0.64,
-      restitution: 0.2
+      density: 2.1,
+      friction: 0.58,
+      restitution: 0.18
     });
 
     const meshGroup = new THREE.Group();
@@ -656,7 +637,7 @@ export class PhysicsDrawQGame extends MiniGame {
     if (!this.puzzleState) return false;
     const balls = [this.puzzleState.ball, this.puzzleState.ball2].filter(Boolean);
     for (const b of balls) {
-      if (Math.hypot(b.x - x, b.y - y) < rad + 0.52) return true;
+      if (Math.hypot(b.x - x, b.y - y) < rad + 0.54) return true;
     }
     return false;
   }
@@ -684,7 +665,7 @@ export class PhysicsDrawQGame extends MiniGame {
     const color = STROKE_COLORS[this.colorIdx % STROKE_COLORS.length];
     const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.72 });
     if (this.strokePoints.length === 1) {
-      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 12), mat);
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 12), mat);
       dot.position.set(this.strokePoints[0].x, this.strokePoints[0].y, 0.2);
       this.previewGroup.add(dot);
       return;
@@ -696,7 +677,7 @@ export class PhysicsDrawQGame extends MiniGame {
       const dy = b.y - a.y;
       const len = Math.hypot(dx, dy);
       if (len < 0.02) continue;
-      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, len, 8), mat);
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, len, 8), mat);
       cyl.position.set((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, 0.2);
       cyl.rotation.z = Math.atan2(dy, dx) - Math.PI / 2;
       this.previewGroup.add(cyl);
@@ -715,16 +696,19 @@ export class PhysicsDrawQGame extends MiniGame {
 
   onUpdate(dt, elapsed) {
     if (!this.puzzleState) return;
-    this.world.step(dt);
 
-    // Animate goal star & hint pulse
+    // Only step physics when not calmly waiting for the child's first bridge/ramp drawing!
+    if (!this.waitingForDraw) {
+      this.world.step(dt);
+    }
+
     if (this.puzzleState.goal?.mesh?.userData?.star) {
-      this.puzzleState.goal.mesh.userData.star.rotation.y = elapsed * 2.2;
-      this.puzzleState.goal.mesh.userData.star.position.y = Math.sin(elapsed * 3.5) * 0.12;
+      this.puzzleState.goal.mesh.userData.star.rotation.y = elapsed * 2.0;
+      this.puzzleState.goal.mesh.userData.star.position.y = Math.sin(elapsed * 2.8) * 0.1;
     }
     if (this.hintGroup && this.hintVisible) {
       this.hintGroup.children.forEach((m) => {
-        if (m.material) m.material.opacity = 0.28 + Math.sin(elapsed * 5) * 0.18;
+        if (m.material) m.material.opacity = 0.3 + Math.sin(elapsed * 4) * 0.16;
       });
     }
 
@@ -733,23 +717,26 @@ export class PhysicsDrawQGame extends MiniGame {
     const st = this.puzzleState;
     const ball = st.ball;
 
-    // Auto-recover if ball falls off into a pit
     const minFallY = st.fallY ?? -3.2;
     if (ball.y < minFallY || (st.ball2 && st.ball2.y < minFallY)) {
       this.ctx.audio.playWrong();
-      this.ctx.hud.flashBanner('🔄 Oops! Ball fell — resetting puzzle!', 'hint');
+      this.ctx.hud.flashBanner('🔄 Oops! Ball rolled away — try again!', 'hint');
       this._resetCurrentPuzzle();
       return;
     }
 
     if (st.type === 'zone') {
       const g = st.goal;
+      const dx = g.x - ball.x;
+      const dy = g.y - ball.y;
       const inside =
-        Math.abs(ball.x - g.x) <= g.w * 0.52 &&
-        Math.abs(ball.y - g.y) <= g.h * 0.52;
+        Math.abs(dx) <= g.w * 0.56 &&
+        Math.abs(dy) <= g.h * 0.58;
       if (inside) {
+        // Gentle friendly capture damping so ball settles happily into the star
+        ball.vx *= 0.92;
         this.goalHoldTime += dt;
-        if (this.goalHoldTime >= 0.4) {
+        if (this.goalHoldTime >= 0.25) {
           this.winRound({
             spokenPraise: 'Brilliant physics drawing! You solved the puzzle!',
             bannerText: '✏️⭐ Physics Puzzle Solved!',
@@ -758,10 +745,10 @@ export class PhysicsDrawQGame extends MiniGame {
           });
         }
       } else {
-        this.goalHoldTime = Math.max(0, this.goalHoldTime - dt * 1.5);
+        this.goalHoldTime = Math.max(0, this.goalHoldTime - dt);
       }
     } else if (st.type === 'touch-wall') {
-      if (st.wallTouched || ball.x <= -7.95) {
+      if (st.wallTouched || ball.x <= -7.85) {
         this.winRound({
           spokenPraise: 'Awesome! You rolled the ball all the way to the yellow wall!',
           bannerText: '⬅️⭐ Wall Touched!',
@@ -771,18 +758,15 @@ export class PhysicsDrawQGame extends MiniGame {
       }
     } else if (st.type === 'out-of-cup') {
       const cup = st.cup;
-      const dx = ball.x - cup.x;
-      const dy = ball.y - cup.y;
-      const dist = Math.hypot(dx, dy);
+      const dist = Math.hypot(ball.x - cup.x, ball.y - cup.y);
       const inGoal =
-        Math.abs(ball.x - st.goal.x) <= st.goal.w * 0.55 &&
-        Math.abs(ball.y - st.goal.y) <= st.goal.h * 0.55;
-      // Win if ball escapes the cup cleanly onto the floor or into the goal!
-      if (inGoal || (dist > 2.35 && ball.y < 1.35)) {
+        Math.abs(ball.x - st.goal.x) <= st.goal.w * 0.58 &&
+        Math.abs(ball.y - st.goal.y) <= st.goal.h * 0.58;
+      if (inGoal || (dist > 2.15 && ball.y < 1.65)) {
         this.goalHoldTime += dt;
-        if (this.goalHoldTime >= 0.35) {
+        if (this.goalHoldTime >= 0.25) {
           this.winRound({
-            spokenPraise: 'Genius! You got the ball right out of the cup!',
+            spokenPraise: 'Genius! You tipped the ball right out of the cup!',
             bannerText: '🥤⭐ Escaped the Cup!',
             burstPos: new THREE.Vector3(ball.x, ball.y, 0.4),
             burstType: 'confetti'
@@ -791,7 +775,7 @@ export class PhysicsDrawQGame extends MiniGame {
       }
     } else if (st.type === 'two-balls') {
       const dist = Math.hypot(ball.x - st.ball2.x, ball.y - st.ball2.y);
-      if (st.met || dist <= 1.15) {
+      if (st.met || dist <= 1.25) {
         this.winRound({
           spokenPraise: 'Hooray! Both balls met in the middle!',
           bannerText: '💙💗 Reunited!',

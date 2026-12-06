@@ -8,10 +8,10 @@ const MAX_PULL = 2.45;
 const LAUNCH_POWER = 7.4;
 
 const BIRD_SPECS = {
-  red: { name: 'Red Basher', emoji: '🔴', color: 0xef4444, radius: 0.48, density: 2.4, ability: null },
-  yellow: { name: 'Triangle Dash', emoji: '🔺', color: 0xfacc15, radius: 0.46, density: 2.1, ability: 'dash' },
-  blue: { name: 'Diamond Split', emoji: '🔷', color: 0x38bdf8, radius: 0.4, density: 1.9, ability: 'split' },
-  bomb: { name: 'Octagon Bomb', emoji: '💣', color: 0x1e293b, radius: 0.52, density: 2.8, ability: 'bomb' }
+  red: { name: 'Red Basher', emoji: '🔴', color: 0xef4444, radius: 0.5, density: 2.9, ability: null },
+  yellow: { name: 'Triangle Dash', emoji: '🔺', color: 0xfacc15, radius: 0.48, density: 2.6, ability: 'dash' },
+  blue: { name: 'Diamond Split', emoji: '🔷', color: 0x38bdf8, radius: 0.42, density: 2.3, ability: 'split' },
+  bomb: { name: 'Octagon Bomb', emoji: '💣', color: 0x1e293b, radius: 0.54, density: 3.2, ability: 'bomb' }
 };
 
 /**
@@ -53,10 +53,11 @@ export class PhysicsSlingshotGame extends MiniGame {
       fogDensity: 0.008,
       moonColor: 0xfef08a,
       sunColor: 0xfde047,
-      sunStrength: 0.95,
-      starOpacity: 0.05,
-      weather: 'sparkles',
-      weatherIntensity: 0.25
+      sunStrength: 0.82,
+      auroraStrength: 0,
+      starOpacity: 0.0,
+      weather: 'none',
+      weatherIntensity: 0
     };
   }
 
@@ -115,16 +116,16 @@ export class PhysicsSlingshotGame extends MiniGame {
     // Wooden Y-Slingshot on the left!
     this._buildSlingshot();
 
-    // Dotted trajectory preview spheres
+    // Clear, forgiving 18-dot parabolic trajectory preview reaching toward the fort
     this.trajDots = [];
     const dotGeo = new THREE.SphereGeometry(0.11, 10, 10);
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 18; i++) {
       const dot = new THREE.Mesh(
         dotGeo,
         new THREE.MeshBasicMaterial({
           color: 0xfef08a,
           transparent: true,
-          opacity: 0.9 - i * 0.055
+          opacity: 0.92 - i * 0.042
         })
       );
       dot.visible = false;
@@ -311,10 +312,10 @@ export class PhysicsSlingshotGame extends MiniGame {
 
   _addBlock(x, y, w, h, materialType = 'wood') {
     const specs = {
-      ice: { color: 0x7dd3fc, hp: 2.3, density: 0.85, friction: 0.38, opacity: 0.82 },
-      wood: { color: 0xd97706, hp: 4.8, density: 1.15, friction: 0.65, opacity: 1.0 },
-      stone: { color: 0x64748b, hp: 9.8, density: 2.1, friction: 0.72, opacity: 1.0 },
-      tnt: { color: 0xdc2626, hp: 1.8, density: 1.1, friction: 0.65, opacity: 1.0 }
+      ice: { color: 0x7dd3fc, hp: 1.35, density: 0.78, friction: 0.36, opacity: 0.82 },
+      wood: { color: 0xd97706, hp: 2.4, density: 1.0, friction: 0.62, opacity: 1.0 },
+      stone: { color: 0x64748b, hp: 4.9, density: 1.7, friction: 0.68, opacity: 1.0 },
+      tnt: { color: 0xdc2626, hp: 0.9, density: 1.0, friction: 0.62, opacity: 1.0 }
     };
     const s = specs[materialType] || specs.wood;
     const body = this.world.addBox(x, y, w, h, {
@@ -358,12 +359,12 @@ export class PhysicsSlingshotGame extends MiniGame {
     return body;
   }
 
-  _addPig(x, y, r = 0.44) {
+  _addPig(x, y, r = 0.48) {
     const body = this.world.addCircle(x, y, r, {
-      density: 0.95,
-      friction: 0.55,
+      density: 0.9,
+      friction: 0.5,
       restitution: 0.22,
-      userData: { kind: 'pig', hp: 2.3 }
+      userData: { kind: 'pig', hp: 1.15 }
     });
     const mesh = this._createPigMesh(r);
     mesh.position.set(x, y, 0);
@@ -396,19 +397,18 @@ export class PhysicsSlingshotGame extends MiniGame {
     this.world.addBox(12.2, 5, 0.8, 12, { isStatic: true, userData: { kind: 'wall' } });
 
     const forts = [
-      // 0: Classic Wood Arch
+      // 0: Starter Wood & TNT Arch (instant joyful smash!)
       () => {
-        this.birdQueue = ['red', 'yellow', 'red', 'bomb'];
+        this.birdQueue = ['red', 'bomb', 'yellow', 'red', 'bomb'];
         this._addBlock(3.2, 1.1, 0.45, 2.2, 'wood');
         this._addBlock(5.8, 1.1, 0.45, 2.2, 'wood');
         this._addBlock(4.5, 2.4, 3.2, 0.4, 'wood');
-        this._addBlock(4.5, 3.1, 1.4, 1.0, 'ice');
-        this._addPig(4.5, 0.48);
-        this._addPig(4.5, 4.08);
+        this._addBlock(4.5, 0.55, 1.0, 1.0, 'tnt');
+        this._addPig(4.5, 3.12);
       },
       // 1: Ice & TNT Twin Towers
       () => {
-        this.birdQueue = ['blue', 'yellow', 'bomb', 'red'];
+        this.birdQueue = ['blue', 'yellow', 'bomb', 'red', 'bomb'];
         // Left ice tower
         this._addBlock(2.2, 1.0, 0.42, 2.0, 'ice');
         this._addBlock(4.2, 1.0, 0.42, 2.0, 'ice');
@@ -741,7 +741,7 @@ export class PhysicsSlingshotGame extends MiniGame {
         this.extraBirds.push(miniBody);
       }
     } else if (ability === 'bomb') {
-      this._detonateAt(b.x, b.y, 4.4, 34);
+      this._detonateAt(b.x, b.y, 5.4, 38);
       bird.exploded = true;
       this._destroyBody(b, [0x1e293b, 0xf97316, 0xfacc15]);
     }
@@ -812,7 +812,7 @@ export class PhysicsSlingshotGame extends MiniGame {
       const by = blk.y;
       if (matType === 'tnt') {
         this._destroyBody(blk, [0xef4444, 0xfacc15]);
-        this._detonateAt(bx, by, 4.3, 30);
+        this._detonateAt(bx, by, 5.2, 34);
         return;
       }
       if (matType === 'ice') {

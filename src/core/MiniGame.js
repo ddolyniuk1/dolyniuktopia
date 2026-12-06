@@ -108,7 +108,9 @@ export class MiniGame {
       ...customEnv,
       skyHorizon: customEnv.skyHorizon ?? customEnv.fogColor ?? baseAtmo.skyHorizon
     });
-    ctx.engine.setWeather(customEnv.weather ?? baseAtmo.weather, customEnv.weatherIntensity ?? 0.55);
+    const wxType = customEnv.weather ?? baseAtmo.weather;
+    const wxIntensity = wxType === 'none' ? 0 : (customEnv.weatherIntensity ?? 0.38);
+    ctx.engine.setWeather(wxType, wxIntensity);
     ctx.audio.setAmbientTheme(atmoId);
 
     ctx.hud.showGameHUD(this.meta, this.totalRounds, this.getLevel());
