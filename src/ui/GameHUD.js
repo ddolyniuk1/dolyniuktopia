@@ -42,6 +42,10 @@ export class GameHUD {
           <div class="round-stars" aria-label="Round Progress"></div>
         </div>
         <div class="hud-right-actions">
+          <div class="music-pill-group">
+            <button class="big-pill-btn hud-music-btn" type="button" aria-label="Toggle Ambient Music" title="Toggle Ambient Music">🎶</button>
+            <button class="big-pill-btn hud-music-next-btn" type="button" aria-label="Next Ambient Track" title="Switch Ambient Soundscape">⏭️</button>
+          </div>
           <button class="big-pill-btn mic-btn" type="button" aria-label="Toggle Voice Commands">🎤 Voice</button>
           <button class="big-pill-btn repeat-btn" type="button" aria-label="Hear Again">🔊 Hear Again</button>
         </div>
@@ -59,6 +63,8 @@ export class GameHUD {
     this.promptEl = this.root.querySelector('.hud-prompt-card');
     this.toastEl = this.root.querySelector('.hud-toast');
     this.choicesEl = this.root.querySelector('.hud-choices');
+    this.hudMusicBtn = this.root.querySelector('.hud-music-btn');
+    this.hudMusicNextBtn = this.root.querySelector('.hud-music-next-btn');
     this.micBtn = this.root.querySelector('.mic-btn');
     this.voicePill = this.root.querySelector('.hud-voice-pill');
     this.currentChoices = [];
@@ -81,6 +87,21 @@ export class GameHUD {
     this.root.querySelector('.repeat-btn').addEventListener('click', () => {
       this.audio.playClick();
       this.audio.repeatLast();
+    });
+
+    this.hudMusicBtn.addEventListener('click', () => {
+      this.hudMusicBtn.blur();
+      this.audio.setMusicEnabled(!this.audio.musicEnabled);
+      this.audio.playClick();
+      this._syncMusicUI();
+    });
+
+    this.hudMusicNextBtn.addEventListener('click', () => {
+      this.hudMusicNextBtn.blur();
+      const next = this.audio.cycleMusicTrack();
+      this.audio.playClick();
+      this._syncMusicUI();
+      this.flashBanner(`🎶 ${next.emoji} ${next.name}`, 'hint');
     });
 
     this.micBtn.addEventListener('click', () => {
@@ -133,8 +154,16 @@ export class GameHUD {
     this.setRoundProgress(0, totalRounds);
     this.setChoices([]);
     this.hideSplitScreenOverlay();
+    this._syncMusicUI();
     this.toastEl.classList.add('hidden');
     this.root.classList.remove('hidden');
+  }
+
+  _syncMusicUI() {
+    if (!this.hudMusicBtn) return;
+    const on = this.audio.musicEnabled;
+    this.hudMusicBtn.classList.toggle('music-off', !on);
+    this.hudMusicBtn.textContent = on ? '🎶' : '🔇';
   }
 
   showSplitScreenOverlay({

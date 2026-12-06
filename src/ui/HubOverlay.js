@@ -1,3 +1,5 @@
+import { AMBIENT_TRACKS } from '../core/AmbientMusic.js';
+
 /**
  * Hub UI Overlay:
  * - Top Academy header + Sticker Book + Grown-Up Settings
@@ -28,6 +30,10 @@ export class HubOverlay {
         </button>
         <div class="hub-actions">
           <div class="star-counter-pill" title="Total Stars Earned">⭐ <span class="total-stars-num">0</span></div>
+          <div class="music-pill-group">
+            <button class="big-pill-btn hub-music-btn" type="button" title="Toggle Ambient Music">🎶 Music</button>
+            <button class="big-pill-btn hub-music-next-btn" type="button" title="Switch Ambient Soundscape">⏭️</button>
+          </div>
           <button class="big-pill-btn hub-mic-btn" type="button" title="Play using your voice!">🎤 Voice</button>
           <button class="big-pill-btn level-cycle-btn" type="button" title="Tap to change difficulty">🚀 Lv 2: Smart</button>
           <button class="big-pill-btn sticker-open-btn" type="button">🎨 Stickers <span class="sticker-count">0/0</span></button>
@@ -49,12 +55,14 @@ export class HubOverlay {
           <div class="hub-filters-row">
             <div class="filter-group category-filters">
               <button class="filter-chip active" data-cat="all" type="button">🌟 All</button>
+              <button class="filter-chip" data-cat="physics" type="button">🧩 Physics & Shapes</button>
               <button class="filter-chip" data-cat="math" type="button">🔢 Math</button>
               <button class="filter-chip" data-cat="reading" type="button">📖 Reading</button>
               <button class="filter-chip" data-cat="split-screen" type="button">🎮 2P Split-Screen</button>
             </div>
             <div class="filter-group theme-filters">
               <button class="filter-chip active" data-theme="all" type="button">✨ Every Theme</button>
+              <button class="filter-chip" data-theme="physics" type="button">🧩 Puzzles</button>
               <button class="filter-chip" data-theme="halloween" type="button">🎃 Spooky</button>
               <button class="filter-chip" data-theme="police" type="button">🚓 Police</button>
               <button class="filter-chip" data-theme="avatar" type="button">🌀 Avatar</button>
@@ -92,6 +100,15 @@ export class HubOverlay {
         <div class="settings-section row-switches">
           <button class="toggle-btn voice-toggle" type="button">🔊 Voice Prompts: ON</button>
           <button class="toggle-btn sfx-toggle" type="button">🎵 Sound Effects: ON</button>
+          <button class="toggle-btn music-toggle" type="button">🎶 Ambient Music: ON</button>
+        </div>
+        <div class="settings-section">
+          <label class="settings-label">Ambient Music Soundscape</label>
+          <div class="music-track-pills">
+            ${AMBIENT_TRACKS.map(
+              (t) => `<button class="diff-btn track-btn" data-track="${t.id}" type="button">${t.emoji} ${t.name}</button>`
+            ).join('')}
+          </div>
         </div>
         <div class="settings-section">
           <p class="dev-tip">💡 Want to add more minigames? Drop a new file in <code>src/games/</code> from <code>_template.js</code> and add 1 line to <code>src/games/index.js</code>!</p>
@@ -110,6 +127,8 @@ export class HubOverlay {
     this.dockToggleBtn = this.root.querySelector('.dock-toggle-btn');
     this.expandBtn = this.root.querySelector('.expand-btn');
     this.levelCycleBtn = this.root.querySelector('.level-cycle-btn');
+    this.hubMusicBtn = this.root.querySelector('.hub-music-btn');
+    this.hubMusicNextBtn = this.root.querySelector('.hub-music-next-btn');
     this.hubMicBtn = this.root.querySelector('.hub-mic-btn');
     this.voicePill = this.root.querySelector('.hub-voice-pill');
     this.voice = null;
@@ -185,6 +204,29 @@ export class HubOverlay {
       });
     });
 
+    this.hubMusicBtn.addEventListener('click', () => {
+      this.hubMusicBtn.blur();
+      const next = !this.audio.musicEnabled;
+      this.audio.setMusicEnabled(next);
+      this.audio.playClick();
+      this._syncSettingsUI();
+    });
+
+    this.hubMusicNextBtn.addEventListener('click', () => {
+      this.hubMusicNextBtn.blur();
+      const nextTrack = this.audio.cycleMusicTrack();
+      this.audio.playClick();
+      this._syncSettingsUI();
+      this.voicePill.textContent = `🎶 Ambient: ${nextTrack.emoji} ${nextTrack.name}`;
+      this.voicePill.classList.remove('hidden');
+      if (this._musicToastTimer) window.clearTimeout(this._musicToastTimer);
+      this._musicToastTimer = window.setTimeout(() => {
+        if (this.voicePill.textContent.startsWith('🎶 Ambient:')) {
+          this.voicePill.classList.add('hidden');
+        }
+      }, 2200);
+    });
+
     this.hubMicBtn.addEventListener('click', () => {
       this.hubMicBtn.blur();
       this.audio.playClick();
@@ -227,6 +269,22 @@ export class HubOverlay {
       if (next) this.audio.playSuccess();
     });
 
+    this.settingsModal.querySelector('.music-toggle').addEventListener('click', () => {
+      const next = !this.audio.musicEnabled;
+      this.audio.setMusicEnabled(next);
+      this.audio.playClick();
+      this._syncSettingsUI();
+    });
+
+    this.settingsModal.querySelectorAll('.track-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.audio.playClick();
+        this.audio.setMusicTrack(btn.dataset.track);
+        if (!this.audio.musicEnabled) this.audio.setMusicEnabled(true);
+        this._syncSettingsUI();
+      });
+    });
+
     this.settingsModal.querySelector('.reset-progress-btn').addEventListener('click', () => {
       this.progress.resetAll();
       this.refreshStats();
@@ -242,8 +300,27 @@ export class HubOverlay {
     });
     const voice = this.progress.get('voiceEnabled', true);
     const sfx = this.progress.get('sfxEnabled', true);
+    const music = this.audio.musicEnabled;
+    const track = this.audio.musicTrack;
     this.settingsModal.querySelector('.voice-toggle').textContent = `🔊 Voice Prompts: ${voice ? 'ON' : 'OFF'}`;
     this.settingsModal.querySelector('.sfx-toggle').textContent = `🎵 Sound Effects: ${sfx ? 'ON' : 'OFF'}`;
+    this.settingsModal.querySelector('.music-toggle').textContent = `🎶 Ambient Music: ${music ? 'ON' : 'OFF'}`;
+    this.settingsModal.querySelectorAll('.track-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.track === track);
+    });
+    this._syncMusicBtn();
+  }
+
+  _syncMusicBtn() {
+    if (!this.hubMusicBtn) return;
+    const on = this.audio.musicEnabled;
+    const trackObj = AMBIENT_TRACKS.find((t) => t.id === this.audio.musicTrack) || AMBIENT_TRACKS[0];
+    this.hubMusicBtn.classList.toggle('music-off', !on);
+    this.hubMusicBtn.textContent = on
+      ? this.audio.musicTrack === 'auto'
+        ? '🎶 Music'
+        : `🎶 ${trackObj.emoji}`
+      : '🔇 Music';
   }
 
   refreshStats() {
@@ -259,6 +336,7 @@ export class HubOverlay {
       4: '🧠 Lv 4: Genius'
     };
     this.levelCycleBtn.textContent = diffNames[diff] || diffNames[2];
+    this._syncMusicBtn();
     this.renderCards();
   }
 

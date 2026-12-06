@@ -27,12 +27,20 @@ import { GeorgeBananaShareGame } from './GeorgeBananaShareGame.js';
 import { GeorgeBananaShopGame } from './GeorgeBananaShopGame.js';
 import { GeorgeClockTimeGame } from './GeorgeClockTimeGame.js';
 import { GeorgeJungleMeasureGame } from './GeorgeJungleMeasureGame.js';
+import { PhysicsDrawQGame } from './PhysicsDrawQGame.js';
+import { PhysicsSlingshotGame } from './PhysicsSlingshotGame.js';
+import { PhysicsShapeBalanceGame } from './PhysicsShapeBalanceGame.js';
+import { PhysicsMarbleRampGame } from './PhysicsMarbleRampGame.js';
 
 /**
  * Add new minigame classes here to register them everywhere automatically:
  * Hub Island, Game Browser, Filter Tabs, Sticker Book, and URL ?game=<id> launcher!
  */
 export const BUILTIN_GAMES = [
+  PhysicsDrawQGame,
+  PhysicsSlingshotGame,
+  PhysicsShapeBalanceGame,
+  PhysicsMarbleRampGame,
   GeorgeBananaShareGame,
   GeorgeBananaShopGame,
   GeorgeClockTimeGame,

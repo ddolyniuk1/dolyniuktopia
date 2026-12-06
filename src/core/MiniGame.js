@@ -100,7 +100,8 @@ export class MiniGame {
     ctx.scene.add(this.group);
     const cam = this.getCameraView();
     ctx.engine.setCameraView(cam.position, cam.lookAt);
-    const baseAtmo = ISLAND_ATMOSPHERES[inferAtmosphereId(this.meta.themes)] || ISLAND_ATMOSPHERES.center;
+    const atmoId = inferAtmosphereId(this.meta.themes);
+    const baseAtmo = ISLAND_ATMOSPHERES[atmoId] || ISLAND_ATMOSPHERES.center;
     const customEnv = this.getEnvironmentTheme() || {};
     ctx.engine.setEnvironmentTheme({
       ...baseAtmo,
@@ -108,6 +109,7 @@ export class MiniGame {
       skyHorizon: customEnv.skyHorizon ?? customEnv.fogColor ?? baseAtmo.skyHorizon
     });
     ctx.engine.setWeather(customEnv.weather ?? baseAtmo.weather, customEnv.weatherIntensity ?? 0.55);
+    ctx.audio.setAmbientTheme(atmoId);
 
     ctx.hud.showGameHUD(this.meta, this.totalRounds, this.getLevel());
     this._unsubKeyDown = ctx.engine.onKeyDown((code, ev) => {

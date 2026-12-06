@@ -1,5 +1,7 @@
+import { AmbientMusic, AMBIENT_TRACKS } from './AmbientMusic.js';
+
 /**
- * Procedural Web Audio synthesizer + Web Speech API voice narrator.
+ * Procedural Web Audio synthesizer + Web Speech API voice narrator + Ambient Music engine.
  * Zero external sound files needed; works offline and unlocks cleanly on first tap.
  */
 export class AudioManager {
@@ -11,6 +13,9 @@ export class AudioManager {
     this._speaking = false;
     this._speechMuteUntil = 0;
     this._speakTimer = null;
+    this.music = new AmbientMusic();
+    this.music.setEnabled(this.musicEnabled);
+    this.music.setMode(this.musicTrack);
     this._initVoices();
   }
 
@@ -41,6 +46,11 @@ export class AudioManager {
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
+    if (this.ctx && this.music) {
+      this.music.setEnabled(this.musicEnabled);
+      this.music.setMode(this.musicTrack);
+      this.music.attachContext(this.ctx);
+    }
   }
 
   get sfxEnabled() {
@@ -49,6 +59,46 @@ export class AudioManager {
 
   get voiceEnabled() {
     return this.progress ? this.progress.get('voiceEnabled', true) : true;
+  }
+
+  get musicEnabled() {
+    return this.progress ? this.progress.get('musicEnabled', true) : true;
+  }
+
+  get musicTrack() {
+    return this.progress ? this.progress.get('musicTrack', 'auto') : 'auto';
+  }
+
+  setMusicEnabled(enabled) {
+    if (this.progress) this.progress.set('musicEnabled', Boolean(enabled));
+    this.unlock();
+    this.music.setEnabled(Boolean(enabled));
+  }
+
+  setMusicTrack(trackId) {
+    if (this.progress) this.progress.set('musicTrack', trackId || 'auto');
+    this.unlock();
+    this.music.setMode(trackId || 'auto');
+  }
+
+  cycleMusicTrack() {
+    const idx = AMBIENT_TRACKS.findIndex((t) => t.id === this.musicTrack);
+    const next = AMBIENT_TRACKS[(idx + 1) % AMBIENT_TRACKS.length];
+    this.setMusicTrack(next.id);
+    if (!this.musicEnabled) {
+      this.setMusicEnabled(true);
+    }
+    return next;
+  }
+
+  setAmbientTheme(themeId) {
+    if (this.music) {
+      this.music.setWorldTheme(themeId);
+    }
+  }
+
+  getAmbientInfo() {
+    return this.music ? this.music.getActiveTrackInfo() : { mode: 'auto', activeId: 'center', name: 'Starlight Plaza', emoji: '✨' };
   }
 
   isSpeakingNow() {
@@ -68,9 +118,11 @@ export class AudioManager {
       const estimatedMs = Math.min(8000, Math.max(900, text.length * 68));
       this._speaking = true;
       this._speechMuteUntil = performance.now() + estimatedMs + 450;
+      if (this.music) this.music.setDucking(true);
       if (this._speakTimer) window.clearTimeout(this._speakTimer);
       this._speakTimer = window.setTimeout(() => {
         this._speaking = false;
+        if (this.music) this.music.setDucking(false);
       }, estimatedMs);
 
       const utter = new SpeechSynthesisUtterance(text);
@@ -81,14 +133,17 @@ export class AudioManager {
       utter.onend = () => {
         this._speaking = false;
         this._speechMuteUntil = performance.now() + 450;
+        if (this.music) this.music.setDucking(false);
       };
       utter.onerror = () => {
         this._speaking = false;
         this._speechMuteUntil = performance.now() + 250;
+        if (this.music) this.music.setDucking(false);
       };
       synth.speak(utter);
     } catch {
       this._speaking = false;
+      if (this.music) this.music.setDucking(false);
       // Ignore speech errors in restricted environments
     }
   }
@@ -102,6 +157,7 @@ export class AudioManager {
   stopSpeech() {
     this._speaking = false;
     this._speechMuteUntil = 0;
+    if (this.music) this.music.setDucking(false);
     if (this._speakTimer) {
       window.clearTimeout(this._speakTimer);
       this._speakTimer = null;
@@ -215,5 +271,49 @@ export class AudioManager {
   playSnowSplat() {
     this._playTone(210, { duration: 0.12, type: 'triangle', gain: 0.2, slideTo: 90 });
     this._playTone(420, { duration: 0.08, type: 'sine', gain: 0.12, delay: 0.03, slideTo: 650 });
+  }
+
+  playWoodHit(intensity = 0.6) {
+    const g = Math.min(0.28, Math.max(0.05, intensity * 0.22));
+    this._playTone(190 + Math.random() * 55, { duration: 0.09, type: 'triangle', gain: g, slideTo: 95 });
+    this._playTone(390 + Math.random() * 80, { duration: 0.05, type: 'sine', gain: g * 0.45, slideTo: 220 });
+  }
+
+  playGlassBreak() {
+    const freqs = [1180, 1520, 1980, 2460];
+    freqs.forEach((f, idx) => {
+      this._playTone(f + Math.random() * 160, { duration: 0.11, type: 'sine', gain: 0.11, delay: idx * 0.022, slideTo: f * 0.72 });
+    });
+  }
+
+  playStoneThud(intensity = 0.7) {
+    const g = Math.min(0.32, Math.max(0.06, intensity * 0.26));
+    this._playTone(105, { duration: 0.16, type: 'triangle', gain: g, slideTo: 48 });
+    this._playTone(72, { duration: 0.18, type: 'sine', gain: g * 0.8, slideTo: 38 });
+  }
+
+  playBoing() {
+    this._playTone(220, { duration: 0.24, type: 'sine', gain: 0.24, slideTo: 580 });
+    this._playTone(340, { duration: 0.16, type: 'triangle', gain: 0.12, delay: 0.04, slideTo: 720 });
+  }
+
+  playLaunchWhoosh() {
+    this._playTone(260, { duration: 0.26, type: 'sine', gain: 0.2, slideTo: 740 });
+    this._playTone(420, { duration: 0.18, type: 'triangle', gain: 0.12, delay: 0.05, slideTo: 920 });
+  }
+
+  playExplosion() {
+    this._playTone(140, { duration: 0.42, type: 'sawtooth', gain: 0.22, slideTo: 36 });
+    this._playTone(95, { duration: 0.48, type: 'triangle', gain: 0.28, slideTo: 28 });
+    this._playTone(320, { duration: 0.18, type: 'square', gain: 0.1, delay: 0.02, slideTo: 70 });
+  }
+
+  playPopTarget() {
+    this._playTone(380, { duration: 0.12, type: 'sine', gain: 0.24, slideTo: 860 });
+    this._playTone(760, { duration: 0.14, type: 'triangle', gain: 0.16, delay: 0.06, slideTo: 1240 });
+  }
+
+  playDrawDrop() {
+    this._playTone(320, { duration: 0.1, type: 'sine', gain: 0.16, slideTo: 460 });
   }
 }

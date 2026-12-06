@@ -88,6 +88,7 @@ const ISLAND_KEYWORDS = [
   { id: 'spooky', words: ['spooky', 'halloween', 'skeleton', 'skeletons', 'ghost', 'pumpkin', 'goosebumps', 'monster'] },
   { id: 'police', words: ['police', 'cruiser', 'cop', 'siren', 'patrol'] },
   { id: 'avatar', words: ['avatar', 'korra', 'metal', 'metalbender', 'metalbenders', 'element', 'elements', 'bison', 'appa', 'toph'] },
+  { id: 'physics', words: ['physics', 'puzzle', 'puzzles', 'slingshot', 'angry birds', 'draw', 'marble', 'balance', 'shapes', 'workshop'] },
   { id: 'center', words: ['plaza', 'center', 'middle', 'dolyniuktopia', 'hub', 'start'] }
 ];
 

@@ -9,6 +9,8 @@ const DEFAULT_STATE = {
   difficulty: 2, // 1 = Easy (3-4), 2 = Smart (4-5), 3 = Master (5-6), 4 = Genius (6+)
   voiceEnabled: true,
   sfxEnabled: true,
+  musicEnabled: true,
+  musicTrack: 'auto',
   starsByGame: {},
   playsByGame: {},
   stickers: [],

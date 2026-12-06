@@ -314,6 +314,49 @@ body {
   color: #bbf7d0;
 }
 
+.game-card-cat.physics {
+  background: rgba(6, 182, 212, 0.34);
+  color: #a5f3fc;
+}
+
+.music-pill-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hub-music-btn,
+.hud-music-btn {
+  background: rgba(15, 118, 110, 0.84);
+  border-color: rgba(94, 234, 212, 0.65);
+}
+
+.hub-music-btn.music-off,
+.hud-music-btn.music-off {
+  background: rgba(51, 65, 85, 0.82);
+  border-color: rgba(148, 163, 184, 0.45);
+  opacity: 0.8;
+}
+
+.hub-music-next-btn,
+.hud-music-next-btn {
+  padding: 0.65rem 0.72rem;
+  font-size: 0.95rem;
+  background: rgba(30, 41, 59, 0.86);
+  border-color: rgba(94, 234, 212, 0.45);
+}
+
+.music-track-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.music-track-pills .track-btn {
+  font-size: 0.84rem;
+  padding: 0.48rem 0.78rem;
+}
+
 .game-card-title {
   font-size: 1.05rem;
   font-weight: 900;

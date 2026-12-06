@@ -72,6 +72,16 @@ const ISLAND_DEFS = [
     rimColor: 0xeab308,
     accent: 0xfde047,
     signTitle: 'CURIOUS GEORGE ISLE'
+  },
+  {
+    id: 'physics',
+    name: 'Physics & Shapes Workshop Isle',
+    baseX: 35,
+    baseZ: 0,
+    topColor: 0x0f2a44,
+    rimColor: 0x06b6d4,
+    accent: 0x38bdf8,
+    signTitle: 'PHYSICS & SHAPES'
   }
 ];
 
@@ -87,7 +97,9 @@ const BRIDGE_DEFS = [
   { a: 'christmas', b: 'blocks', theme: 'rainbow' },
   { a: 'center', b: 'george', theme: 'jungle' },
   { a: 'spooky', b: 'george', theme: 'jungle' },
-  { a: 'police', b: 'george', theme: 'jungle' }
+  { a: 'police', b: 'george', theme: 'jungle' },
+  { a: 'police', b: 'physics', theme: 'physics' },
+  { a: 'christmas', b: 'physics', theme: 'physics' }
 ];
 
 const ISLAND_GAME_ASSIGNMENTS = {
@@ -126,7 +138,12 @@ const ISLAND_GAME_ASSIGNMENTS = {
   'george-banana-share': 'george',
   'george-banana-shop': 'george',
   'george-clock-time': 'george',
-  'george-jungle-puzzles': 'george'
+  'george-jungle-puzzles': 'george',
+  // Physics & Shapes Workshop Isle (4)
+  'physics-draw-q': 'physics',
+  'physics-slingshot-birds': 'physics',
+  'physics-shape-balance': 'physics',
+  'physics-marble-ramps': 'physics'
 };
 
 /** Converts a CanvasTexture into a darkened desaturated CanvasTexture (cached for fast 3D filter toggling). */
@@ -231,6 +248,7 @@ export class HubWorld {
   _assignIslandId(meta) {
     if (ISLAND_GAME_ASSIGNMENTS[meta.id]) return ISLAND_GAME_ASSIGNMENTS[meta.id];
     const themes = meta.themes || [];
+    if (themes.includes('physics') || themes.includes('puzzles')) return 'physics';
     if (themes.includes('george') || themes.includes('bananas')) return 'george';
     if (themes.includes('blocks') || themes.includes('numberblocks') || themes.includes('alphablocks')) {
       return 'blocks';
@@ -301,6 +319,13 @@ export class HubWorld {
           13 * verticalScale + Math.max(radii.spooky, radii.police) + radii.george - 5.0
         );
         z = Math.min(z, -minNorth);
+      } else if (def.id === 'physics') {
+        const minEast = Math.max(
+          centerR + radii.physics + 14.0,
+          18 + Math.max(radii.police, radii.christmas) + radii.physics - 1.5
+        );
+        x = Math.max(x, minEast);
+        z = 0;
       } else if (def.id !== 'center') {
         const minRadialDist = centerR + radii[def.id] + 4.4;
         const currDist = Math.hypot(x, z);
@@ -457,6 +482,29 @@ export class HubWorld {
         bunch.position.set(bx, 0.2, r * 0.2);
         g.add(bunch);
       }
+    } else if (island.id === 'physics') {
+      // Floating geometric kinetic sculpture centerpiece!
+      const shapeSpecs = [
+        { geo: new THREE.DodecahedronGeometry(0.68, 0), color: 0x38bdf8, x: -0.9, y: 1.6, z: -0.3 },
+        { geo: new THREE.ConeGeometry(0.62, 1.1, 3), color: 0xfacc15, x: 0.95, y: 1.8, z: 0.2 },
+        { geo: new THREE.TorusGeometry(0.65, 0.18, 10, 24), color: 0xfb7185, x: 0, y: 2.45, z: -0.6 }
+      ];
+      for (const sp of shapeSpecs) {
+        const m = new THREE.Mesh(
+          sp.geo,
+          new THREE.MeshStandardMaterial({
+            color: sp.color,
+            emissive: sp.color,
+            emissiveIntensity: 0.28,
+            roughness: 0.28,
+            metalness: 0.2
+          })
+        );
+        m.position.set(sp.x, sp.y, sp.z);
+        m.castShadow = true;
+        g.add(m);
+        this._animatedProps.push({ mesh: m, baseY: sp.y, bobAmp: 0.18, spinSpeed: 0.85 });
+      }
     }
 
     // Island welcome sign placed neatly on the outer crest so it never blocks game stations
@@ -471,6 +519,8 @@ export class HubWorld {
     });
     if (island.id === 'center') {
       sign.position.set(0, 3.85, -0.5);
+    } else if (island.id === 'physics') {
+      sign.position.set(r * 0.84, 4.15, 0);
     } else if (island.id === 'spooky' || island.id === 'police' || island.id === 'george') {
       sign.position.set(0, 4.15, -r * 0.84);
     } else {
@@ -509,7 +559,8 @@ export class HubWorld {
       twilight: { deck: 0x312e81, rail: 0xa78bfa, post: 0xfde047 },
       winter: { deck: 0x64748b, rail: 0xbae6fd, post: 0x22c55e },
       rainbow: { deck: 0x1e40af, rail: 0xfacc15, post: 0xef4444 },
-      jungle: { deck: 0x92400e, rail: 0x22c55e, post: 0xfacc15 }
+      jungle: { deck: 0x92400e, rail: 0x22c55e, post: 0xfacc15 },
+      physics: { deck: 0x0f2a44, rail: 0x38bdf8, post: 0xfacc15 }
     };
     const pal = paletteMap[theme] || paletteMap.spooky;
 
@@ -840,6 +891,82 @@ export class HubWorld {
       }
       case 'george-jungle-puzzles':
         return MeshFactory.createYellowHat({ scale: 1.05 });
+      case 'physics-draw-q': {
+        const g = new THREE.Group();
+        const ball = new THREE.Mesh(
+          new THREE.SphereGeometry(0.45, 16, 16),
+          new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.3 })
+        );
+        ball.position.set(-0.32, 0.68, 0);
+        g.add(ball);
+        const ramp = new THREE.Mesh(
+          new THREE.BoxGeometry(1.5, 0.22, 0.55),
+          new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.35 })
+        );
+        ramp.position.set(0.1, 0.45, 0);
+        ramp.rotation.z = -0.35;
+        g.add(ramp);
+        return g;
+      }
+      case 'physics-slingshot-birds': {
+        const g = new THREE.Group();
+        const woodMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.7 });
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.9, 8), woodMat);
+        stem.position.y = 0.45;
+        g.add(stem);
+        for (const sx of [-0.25, 0.25]) {
+          const fork = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.65, 8), woodMat);
+          fork.position.set(sx, 1.05, 0);
+          fork.rotation.z = -sx * 1.1;
+          g.add(fork);
+        }
+        const bird = new THREE.Mesh(
+          new THREE.SphereGeometry(0.32, 14, 14),
+          new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.3 })
+        );
+        bird.position.set(0, 1.18, 0.18);
+        g.add(bird);
+        return g;
+      }
+      case 'physics-shape-balance': {
+        const g = new THREE.Group();
+        const plank = new THREE.Mesh(
+          new THREE.BoxGeometry(1.5, 0.26, 0.55),
+          new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.4 })
+        );
+        plank.position.y = 0.2;
+        g.add(plank);
+        const cube = new THREE.Mesh(
+          new THREE.BoxGeometry(0.55, 0.55, 0.55),
+          new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 })
+        );
+        cube.position.y = 0.62;
+        g.add(cube);
+        const cone = new THREE.Mesh(
+          new THREE.ConeGeometry(0.38, 0.62, 3),
+          new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 })
+        );
+        cone.position.y = 1.22;
+        g.add(cone);
+        return g;
+      }
+      case 'physics-marble-ramps': {
+        const g = new THREE.Group();
+        const pad = new THREE.Mesh(
+          new THREE.BoxGeometry(1.3, 0.24, 0.55),
+          new THREE.MeshStandardMaterial({ color: 0xec4899, emissive: 0xdb2777, emissiveIntensity: 0.35 })
+        );
+        pad.position.set(0, 0.35, 0);
+        pad.rotation.z = 0.25;
+        g.add(pad);
+        const marble = new THREE.Mesh(
+          new THREE.SphereGeometry(0.34, 16, 16),
+          new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 0.5 })
+        );
+        marble.position.set(0.15, 0.98, 0);
+        g.add(marble);
+        return g;
+      }
       default: {
         const t = MeshFactory.createBlockTile(meta.icon || '⭐', {
           width: 1.4,
@@ -873,7 +1000,8 @@ export class HubWorld {
       avatar: [Math.PI * 0.36, Math.PI * 1.28],
       christmas: [-Math.PI * 0.28, Math.PI * 0.64],
       blocks: [Math.PI * 0.06, Math.PI * 0.94],
-      george: [-Math.PI * 0.92, -Math.PI * 0.08]
+      george: [-Math.PI * 0.92, -Math.PI * 0.08],
+      physics: [-Math.PI * 0.44, Math.PI * 0.44]
     };
     const [a0, a1] = arcMap[island.id] || [0, Math.PI * 1.5];
     if (count === 1) {
@@ -1312,6 +1440,9 @@ export class HubWorld {
     const domWeight = weights.find((w) => w.id === primaryId)?.weight ?? 1;
     const baseOpacity = primaryId === 'center' ? 0.3 : primaryId === 'christmas' ? 0.95 : 0.78;
     this.engine.setWeather(domAtmo.weather, baseOpacity * Math.max(0.35, domWeight), { immediate });
+    if (this.audio && this.audio.setAmbientTheme) {
+      this.audio.setAmbientTheme(primaryId);
+    }
 
     if (this.seaMat && this.engine._envCurrent) {
       this.seaMat.color.copy(this.engine._envCurrent.seaColor);

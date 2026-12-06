@@ -188,10 +188,37 @@ export const ISLAND_ATMOSPHERES = {
     rimColor: 0xfacc15,
     rimIntensity: 0.62,
     exposure: 1.15
+  },
+  physics: {
+    id: 'physics',
+    label: 'Physics & Shapes Workshop',
+    weather: 'sparkles',
+    skyTop: 0x0f1f3d,
+    skyHorizon: 0x1d5e7a,
+    skyBottom: 0x0c1930,
+    fogColor: 0x164461,
+    fogDensity: 0.012,
+    seaColor: 0x0c2d48,
+    seaEmissive: 0x164e63,
+    moonColor: 0xfde047,
+    sunColor: 0x38bdf8,
+    sunStrength: 0.68,
+    auroraColor: 0x38bdf8,
+    auroraStrength: 0.58,
+    starOpacity: 0.55,
+    hemiSky: 0xbae6fd,
+    hemiGround: 0x1e3a5f,
+    hemiIntensity: 1.12,
+    dirColor: 0xfffbeb,
+    dirIntensity: 1.66,
+    rimColor: 0x38bdf8,
+    rimIntensity: 0.72,
+    exposure: 1.15
   }
 };
 
 export function inferAtmosphereId(themes = []) {
+  if (themes.includes('physics') || themes.includes('puzzles')) return 'physics';
   if (themes.includes('christmas') || themes.includes('gingerbread') || themes.includes('hot-chocolate')) {
     return 'christmas';
   }
