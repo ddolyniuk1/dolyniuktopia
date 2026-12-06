@@ -8,6 +8,9 @@ export class AudioManager {
     this.ctx = null;
     this.preferredVoice = null;
     this.lastSpoken = '';
+    this._speaking = false;
+    this._speechMuteUntil = 0;
+    this._speakTimer = null;
     this._initVoices();
   }
 
@@ -48,6 +51,10 @@ export class AudioManager {
     return this.progress ? this.progress.get('voiceEnabled', true) : true;
   }
 
+  isSpeakingNow() {
+    return this._speaking || performance.now() < this._speechMuteUntil;
+  }
+
   speak(text, { interrupt = true, rate = 0.92, pitch = 1.12 } = {}) {
     if (!text) return;
     this.lastSpoken = text;
@@ -58,13 +65,30 @@ export class AudioManager {
       if (interrupt) {
         synth.cancel();
       }
+      const estimatedMs = Math.min(8000, Math.max(900, text.length * 68));
+      this._speaking = true;
+      this._speechMuteUntil = performance.now() + estimatedMs + 450;
+      if (this._speakTimer) window.clearTimeout(this._speakTimer);
+      this._speakTimer = window.setTimeout(() => {
+        this._speaking = false;
+      }, estimatedMs);
+
       const utter = new SpeechSynthesisUtterance(text);
       if (this.preferredVoice) utter.voice = this.preferredVoice;
       utter.rate = rate;
       utter.pitch = pitch;
       utter.volume = 1;
+      utter.onend = () => {
+        this._speaking = false;
+        this._speechMuteUntil = performance.now() + 450;
+      };
+      utter.onerror = () => {
+        this._speaking = false;
+        this._speechMuteUntil = performance.now() + 250;
+      };
       synth.speak(utter);
     } catch {
+      this._speaking = false;
       // Ignore speech errors in restricted environments
     }
   }
@@ -76,6 +100,12 @@ export class AudioManager {
   }
 
   stopSpeech() {
+    this._speaking = false;
+    this._speechMuteUntil = 0;
+    if (this._speakTimer) {
+      window.clearTimeout(this._speakTimer);
+      this._speakTimer = null;
+    }
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
         window.speechSynthesis.cancel();

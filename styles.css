@@ -365,10 +365,60 @@ body {
   font-size: 1.15rem;
 }
 
+.hud-right-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .repeat-btn {
   background: #2563eb;
   border-color: #93c5fd;
-  font-size: 1.15rem;
+  font-size: 1.1rem;
+}
+
+.mic-btn,
+.hub-mic-btn {
+  background: rgba(15, 23, 42, 0.86);
+  border-color: rgba(167, 139, 250, 0.6);
+  font-size: 1.02rem;
+}
+
+.mic-btn.listening,
+.hub-mic-btn.listening {
+  background: linear-gradient(135deg, #059669, #10b981);
+  border-color: #a7f3d0;
+  color: #ffffff;
+  animation: micPulse 1.5s infinite;
+}
+
+@keyframes micPulse {
+  0%, 100% {
+    box-shadow: 0 5px 0 rgba(0, 0, 0, 0.35), 0 0 0 0 rgba(16, 185, 129, 0.55);
+  }
+  50% {
+    box-shadow: 0 5px 0 rgba(0, 0, 0, 0.35), 0 0 0 10px rgba(16, 185, 129, 0);
+  }
+}
+
+.voice-feedback-pill {
+  align-self: center;
+  margin-top: 6px;
+  padding: 0.32rem 0.95rem;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 2px solid #34d399;
+  color: #ecfdf5;
+  font-size: 0.9rem;
+  font-weight: 800;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(8px);
+}
+
+.hud-choice-btn.voice-hit {
+  transform: translateY(-6px) scale(1.09);
+  border-color: #fde047;
+  box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.55), 0 9px 0 rgba(0, 0, 0, 0.42);
 }
 
 .hud-center-meta {

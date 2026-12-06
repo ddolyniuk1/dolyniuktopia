@@ -7,6 +7,7 @@ import { HubWorld } from './core/HubWorld.js';
 import { HubOverlay } from './ui/HubOverlay.js';
 import { GameHUD } from './ui/GameHUD.js';
 import { StickerBook } from './ui/StickerBook.js';
+import { VoiceController } from './core/VoiceController.js';
 import { BUILTIN_GAMES } from './games/index.js';
 
 function bootstrap() {
@@ -96,6 +97,19 @@ function bootstrap() {
     }
   });
 
+  const voice = new VoiceController({
+    audio,
+    registry,
+    hubWorld,
+    hubOverlay,
+    hud,
+    getActiveGame: () => activeGame,
+    launchGame,
+    goHome
+  });
+  hud.setVoiceController(voice);
+  hubOverlay.setVoiceController(voice);
+
   engine.onUpdate((dt, elapsed) => {
     fx.update(dt);
     hubWorld.update(dt, elapsed);
@@ -119,6 +133,7 @@ function bootstrap() {
   window.Dolyniuktopia = window.SpookyAcademy = {
     registry,
     hubWorld,
+    voice,
     launchGame,
     goHome,
     registerGame(GameClass) {

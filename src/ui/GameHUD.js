@@ -41,11 +41,15 @@ export class GameHUD {
           <div class="game-badge-title"></div>
           <div class="round-stars" aria-label="Round Progress"></div>
         </div>
-        <button class="big-pill-btn repeat-btn" type="button" aria-label="Hear Again">🔊 Hear Again</button>
+        <div class="hud-right-actions">
+          <button class="big-pill-btn mic-btn" type="button" aria-label="Toggle Voice Commands">🎤 Voice</button>
+          <button class="big-pill-btn repeat-btn" type="button" aria-label="Hear Again">🔊 Hear Again</button>
+        </div>
       </div>
       <div class="hud-prompt-wrap">
         <div class="hud-prompt-card"></div>
       </div>
+      <div class="voice-feedback-pill hud-voice-pill hidden"></div>
       <div class="hud-toast hidden"></div>
       <div class="hud-choices"></div>
     `;
@@ -55,6 +59,10 @@ export class GameHUD {
     this.promptEl = this.root.querySelector('.hud-prompt-card');
     this.toastEl = this.root.querySelector('.hud-toast');
     this.choicesEl = this.root.querySelector('.hud-choices');
+    this.micBtn = this.root.querySelector('.mic-btn');
+    this.voicePill = this.root.querySelector('.hud-voice-pill');
+    this.currentChoices = [];
+    this.voice = null;
     this.splitEl = this.root.querySelector('.split-overlay');
     this.leftNameEl = this.root.querySelector('.left-name');
     this.rightNameEl = this.root.querySelector('.right-name');
@@ -73,6 +81,12 @@ export class GameHUD {
     this.root.querySelector('.repeat-btn').addEventListener('click', () => {
       this.audio.playClick();
       this.audio.repeatLast();
+    });
+
+    this.micBtn.addEventListener('click', () => {
+      this.micBtn.blur();
+      this.audio.playClick();
+      if (this.voice) this.voice.toggle();
     });
 
     this.promptEl.addEventListener('click', () => {
@@ -173,6 +187,7 @@ export class GameHUD {
 
   setChoices(choices = []) {
     this.choicesEl.innerHTML = '';
+    this.currentChoices = [];
     if (!choices.length) {
       this.choicesEl.classList.add('empty');
       return;
@@ -191,7 +206,58 @@ export class GameHUD {
         c.onClick();
       });
       this.choicesEl.appendChild(btn);
+      this.currentChoices.push({
+        label: c.label,
+        sublabel: c.sublabel || '',
+        onClick: c.onClick,
+        btn
+      });
     }
+  }
+
+  getChoices() {
+    return this.currentChoices || [];
+  }
+
+  highlightChoice(index) {
+    const item = this.currentChoices[index];
+    if (!item || !item.btn) return;
+    item.btn.classList.remove('voice-hit');
+    void item.btn.offsetWidth;
+    item.btn.classList.add('voice-hit');
+  }
+
+  setVoiceController(voice) {
+    this.voice = voice;
+    voice.subscribe((state) => {
+      this.micBtn.classList.toggle('listening', state.enabled);
+      this.micBtn.textContent = state.enabled ? '🎤 Listening' : '🎤 Voice';
+      const msg = state.lastActionFeedback || (state.lastTranscript ? `🎤 "${state.lastTranscript}"` : '');
+      if (msg) {
+        this.voicePill.textContent = msg;
+        this.voicePill.classList.remove('hidden');
+      } else {
+        this.voicePill.classList.add('hidden');
+      }
+    });
+  }
+
+  isVictoryOpen() {
+    return !this.victoryEl.classList.contains('hidden');
+  }
+
+  triggerPlayAgain() {
+    if (!this.isVictoryOpen()) return;
+    this.audio.playClick();
+    this.hideVictoryModal();
+    if (this._onPlayAgain) this._onPlayAgain();
+  }
+
+  triggerGoHome() {
+    if (!this.isVictoryOpen()) return;
+    this.audio.playClick();
+    this.hideVictoryModal();
+    if (this._onVictoryHome) this._onVictoryHome();
   }
 
   flashBanner(text, type = 'success') {

@@ -28,11 +28,14 @@ export class HubOverlay {
         </button>
         <div class="hub-actions">
           <div class="star-counter-pill" title="Total Stars Earned">⭐ <span class="total-stars-num">0</span></div>
+          <button class="big-pill-btn hub-mic-btn" type="button" title="Play using your voice!">🎤 Voice</button>
           <button class="big-pill-btn level-cycle-btn" type="button" title="Tap to change difficulty">🚀 Lv 2: Smart</button>
           <button class="big-pill-btn sticker-open-btn" type="button">🎨 Stickers <span class="sticker-count">0/0</span></button>
           <button class="big-pill-btn parent-open-btn" type="button">⚙️ Grown-Ups</button>
         </div>
       </header>
+
+      <div class="voice-feedback-pill hub-voice-pill hidden"></div>
 
       <div class="hub-bottom-area">
         <div class="nearby-prompt-pill hidden"></div>
@@ -42,7 +45,7 @@ export class HubOverlay {
         </div>
 
         <section class="hub-dock hidden">
-          <div class="hub-tip-pill">🕹️ Walk: WASD / Arrows • Space: Jump • E / Enter or Click 3D Toy to Walk & Play!</div>
+          <div class="hub-tip-pill">🕹️ Walk: WASD / Arrows or Click Ground • Space: Jump • 🎤 Voice: Click Voice & speak!</div>
           <div class="hub-filters-row">
             <div class="filter-group category-filters">
               <button class="filter-chip active" data-cat="all" type="button">🌟 All</button>
@@ -107,6 +110,9 @@ export class HubOverlay {
     this.dockToggleBtn = this.root.querySelector('.dock-toggle-btn');
     this.expandBtn = this.root.querySelector('.expand-btn');
     this.levelCycleBtn = this.root.querySelector('.level-cycle-btn');
+    this.hubMicBtn = this.root.querySelector('.hub-mic-btn');
+    this.voicePill = this.root.querySelector('.hub-voice-pill');
+    this.voice = null;
     this.nearbyPill = this.root.querySelector('.nearby-prompt-pill');
     this.nearbyGameId = null;
     this.nearbyPill.addEventListener('click', () => {
@@ -179,14 +185,16 @@ export class HubOverlay {
       });
     });
 
+    this.hubMicBtn.addEventListener('click', () => {
+      this.hubMicBtn.blur();
+      this.audio.playClick();
+      if (this.voice) this.voice.toggle();
+    });
+
     this.dockToggleBtn.addEventListener('click', () => {
       this.dockToggleBtn.blur();
       this.audio.playClick();
-      this.dockVisible = !this.dockVisible;
-      this.dockEl.classList.toggle('hidden', !this.dockVisible);
-      this.dockToggleBtn.classList.toggle('open', this.dockVisible);
-      this.dockToggleBtn.setAttribute('aria-expanded', String(this.dockVisible));
-      this.dockToggleBtn.textContent = this.dockVisible ? '✖ Hide Games ▼' : '🕹️ Games ▲';
+      this.setDockVisible(!this.dockVisible);
     });
 
     this.expandBtn.addEventListener('click', () => {
@@ -311,6 +319,29 @@ export class HubOverlay {
       });
       this.cardsTrack.appendChild(card);
     }
+  }
+
+  setDockVisible(visible) {
+    this.dockVisible = Boolean(visible);
+    this.dockEl.classList.toggle('hidden', !this.dockVisible);
+    this.dockToggleBtn.classList.toggle('open', this.dockVisible);
+    this.dockToggleBtn.setAttribute('aria-expanded', String(this.dockVisible));
+    this.dockToggleBtn.textContent = this.dockVisible ? '✖ Hide Games ▼' : '🕹️ Games ▲';
+  }
+
+  setVoiceController(voice) {
+    this.voice = voice;
+    voice.subscribe((state) => {
+      this.hubMicBtn.classList.toggle('listening', state.enabled);
+      this.hubMicBtn.textContent = state.enabled ? '🎤 Listening' : '🎤 Voice';
+      const msg = state.lastActionFeedback || (state.lastTranscript ? `🎤 "${state.lastTranscript}"` : '');
+      if (msg) {
+        this.voicePill.textContent = msg;
+        this.voicePill.classList.remove('hidden');
+      } else {
+        this.voicePill.classList.add('hidden');
+      }
+    });
   }
 
   show() {

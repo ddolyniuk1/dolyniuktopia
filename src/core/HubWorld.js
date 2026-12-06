@@ -1227,6 +1227,32 @@ export class HubWorld {
     this.autoWalkQueue = this._buildPathTo(st.islandId, ax, az);
   }
 
+  walkToIsland(islandId) {
+    const island = this._islandsById.get(islandId);
+    if (!island) return;
+    this.autoLaunchGameId = null;
+    this.autoWalkQueue = this._buildPathTo(islandId, island.x, island.z + 1.4);
+  }
+
+  nudgeToward(dx, dz) {
+    this.autoLaunchGameId = null;
+    for (const frac of [1, 0.7, 0.45, 0.2]) {
+      const nx = this.playerPos.x + dx * frac;
+      const nz = this.playerPos.z + dz * frac;
+      if (this._isWalkable(nx, nz)) {
+        this.autoWalkQueue = [{ x: nx, z: nz }];
+        return;
+      }
+    }
+  }
+
+  jump() {
+    if (this.playerPos.y <= 0.03) {
+      this.playerVelY = 9.0;
+      this.audio.playClick();
+    }
+  }
+
   _isWalkable(x, z) {
     for (const island of this._islandsById.values()) {
       if (Math.hypot(x - island.x, z - island.z) <= island.radius - 0.5) {

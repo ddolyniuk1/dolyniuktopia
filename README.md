@@ -2,7 +2,7 @@
 
 A modular **Three.js 3D educational game arcade** teaching **Math, Counting, and Reading** across **29 minigames**, themed around **Curious George, Numberblocks & Alphablocks, Halloween, Skeletons, Goosebumps, Police, Avatar / Korra (Metalbenders), and Christmas / Winter**.
 
-Includes **4 difficulty levels** (`Lv 1 Easy`, `Lv 2 Smart` [default], `Lv 3 Master`, `Lv 4 Genius`) and **2-Player 3D Split-Screen** games controlled simultaneously with **WASD** (Player 1) and **Arrow Keys** (Player 2)!
+Includes **4 difficulty levels** (`Lv 1 Easy`, `Lv 2 Smart` [default], `Lv 3 Master`, `Lv 4 Genius`), **2-Player 3D Split-Screen** games (`WASD` + `Arrow Keys`), and hands-free **Voice Commands** (`🎤 Voice`) so children can navigate islands and answer aloud!
 
 ## How to Play
 
