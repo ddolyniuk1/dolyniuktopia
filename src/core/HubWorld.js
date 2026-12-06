@@ -1,0 +1,1439 @@
+import * as THREE from 'three';
+import { MeshFactory } from './MeshFactory.js';
+import { ISLAND_ATMOSPHERES, WeatherEmitter, blendAtmospheres } from './Atmospheres.js';
+
+const ISLAND_DEFS = [
+  {
+    id: 'center',
+    name: 'Dolyniuktopia Plaza',
+    baseX: 0,
+    baseZ: 0,
+    topColor: 0x282157,
+    rimColor: 0x4c1d95,
+    accent: 0xfbbf24,
+    signTitle: 'DOLYNIUKTOPIA'
+  },
+  {
+    id: 'spooky',
+    name: 'Spooky Goosebumps Isle',
+    baseX: -18,
+    baseZ: -13,
+    topColor: 0x271742,
+    rimColor: 0x6b21a8,
+    accent: 0x4ade80,
+    signTitle: 'SPOOKY ISLE'
+  },
+  {
+    id: 'police',
+    name: 'Police Station Isle',
+    baseX: 18,
+    baseZ: -13,
+    topColor: 0x1e293b,
+    rimColor: 0x1d4ed8,
+    accent: 0x60a5fa,
+    signTitle: 'POLICE STATION'
+  },
+  {
+    id: 'avatar',
+    name: 'Avatar & Metalbender Isle',
+    baseX: -18,
+    baseZ: 13,
+    topColor: 0x1e3a5f,
+    rimColor: 0x0f766e,
+    accent: 0x34d399,
+    signTitle: 'AVATAR & METAL'
+  },
+  {
+    id: 'christmas',
+    name: 'Christmas Gingerbread Isle',
+    baseX: 18,
+    baseZ: 13,
+    topColor: 0xe2e8f0,
+    rimColor: 0xdc2626,
+    accent: 0xf87171,
+    signTitle: 'CHRISTMAS ISLE'
+  },
+  {
+    id: 'blocks',
+    name: 'Numberblocks & Alphablocks Isle',
+    baseX: 0,
+    baseZ: 26,
+    topColor: 0x1e3a8a,
+    rimColor: 0xeab308,
+    accent: 0xfacc15,
+    signTitle: 'NUMBER & ALPHABLOCKS'
+  },
+  {
+    id: 'george',
+    name: 'Curious George Banana Isle',
+    baseX: 0,
+    baseZ: -26,
+    topColor: 0x166534,
+    rimColor: 0xeab308,
+    accent: 0xfde047,
+    signTitle: 'CURIOUS GEORGE ISLE'
+  }
+];
+
+const BRIDGE_DEFS = [
+  { a: 'center', b: 'spooky', theme: 'spooky' },
+  { a: 'center', b: 'police', theme: 'police' },
+  { a: 'center', b: 'avatar', theme: 'avatar' },
+  { a: 'center', b: 'christmas', theme: 'christmas' },
+  { a: 'spooky', b: 'avatar', theme: 'twilight' },
+  { a: 'police', b: 'christmas', theme: 'winter' },
+  { a: 'center', b: 'blocks', theme: 'rainbow' },
+  { a: 'avatar', b: 'blocks', theme: 'rainbow' },
+  { a: 'christmas', b: 'blocks', theme: 'rainbow' },
+  { a: 'center', b: 'george', theme: 'jungle' },
+  { a: 'spooky', b: 'george', theme: 'jungle' },
+  { a: 'police', b: 'george', theme: 'jungle' }
+];
+
+const ISLAND_GAME_ASSIGNMENTS = {
+  // Center Plaza (3)
+  'split-math-race': 'center',
+  'split-count-collect': 'center',
+  'sentence-builder-train': 'center',
+  // Spooky Isle (4)
+  'skeleton-count': 'spooky',
+  'goosebumps-slime-words': 'spooky',
+  'haunted-balance': 'spooky',
+  'monster-equation-lab': 'spooky',
+  // Police Station Isle (1 — compact island demonstrating count-based sizing!)
+  'police-phonics-patrol': 'police',
+  // Avatar & Metalbender Isle (6 — Metalbending + Elements!)
+  'metalbender-vault': 'avatar',
+  'meteor-letter-hunt': 'avatar',
+  'compound-blends-forge': 'avatar',
+  'element-rhyme-dojo': 'avatar',
+  'cabbage-subtraction': 'avatar',
+  'skip-count-bridge': 'avatar',
+  // Christmas & Gingerbread Isle (6)
+  'hot-cocoa-count-20': 'christmas',
+  'snowman-hangman': 'christmas',
+  'magic-e-phonics': 'christmas',
+  'gingerbread-geometry': 'christmas',
+  'christmas-color-lights': 'christmas',
+  'gingerbread-patterns': 'christmas',
+  // Numberblocks & Alphablocks Isle (5)
+  'numberblocks-counting': 'blocks',
+  'numberblocks-addition': 'blocks',
+  'numberblocks-patterns': 'blocks',
+  'alphablocks-spell': 'blocks',
+  'alphablocks-reading': 'blocks',
+  // Curious George Banana Isle (4)
+  'george-banana-share': 'george',
+  'george-banana-shop': 'george',
+  'george-clock-time': 'george',
+  'george-jungle-puzzles': 'george'
+};
+
+/** Converts a CanvasTexture into a darkened desaturated CanvasTexture (cached for fast 3D filter toggling). */
+function getGrayscaleTexture(origMap) {
+  if (!origMap || !origMap.image) return null;
+  if (origMap.userData.__grayTex) return origMap.userData.__grayTex;
+  try {
+    const img = origMap.image;
+    const canvas = document.createElement('canvas');
+    canvas.width = img.width || 256;
+    canvas.height = img.height || 256;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const idata = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const d = idata.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const lum = (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114) * 0.38;
+      d[i] = lum;
+      d[i + 1] = lum;
+      d[i + 2] = lum;
+    }
+    ctx.putImageData(idata, 0, 0);
+    const grayTex = new THREE.CanvasTexture(canvas);
+    grayTex.colorSpace = THREE.SRGBColorSpace;
+    grayTex.anisotropy = origMap.anisotropy || 8;
+    grayTex.minFilter = THREE.LinearMipmapLinearFilter;
+    grayTex.magFilter = THREE.LinearFilter;
+    grayTex.needsUpdate = true;
+    origMap.userData.__grayTex = grayTex;
+    return grayTex;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Interactive 3D Archipelago Hub:
+ * - 5 themed islands dynamically sized to the number of games on each island
+ * - 6 themed bridges auto-spanning between dynamic island edges
+ * - Walk with WASD or Arrow Keys, jump with Spacebar, select nearby game with E or Enter
+ * - Click any 3D station to auto-walk across bridges and launch it automatically
+ * - Desaturates and darkens 3D game stations that are filtered out
+ */
+export class HubWorld {
+  constructor({ engine, registry, audio, onLaunchGame, onNearbyChange = null }) {
+    this.engine = engine;
+    this.registry = registry;
+    this.audio = audio;
+    this.onLaunchGame = onLaunchGame;
+    this.onNearbyChange = onNearbyChange;
+
+    this.group = new THREE.Group();
+    this.group.name = 'HubWorld';
+    this.active = false;
+
+    this._clickables = [];
+    this._animatedProps = [];
+    this._cruisers = [];
+    this._skeletons = [];
+    this._centerOrbs = [];
+    this._bison = null;
+    this._islandsById = new Map();
+    this._bridges = [];
+    this._stations = [];
+    this._islandWeather = [];
+    this._matchedIds = null;
+    this.currentIslandId = 'center';
+    this._lastAtmoWeights = [{ id: 'center', weight: 1 }];
+
+    // Player Explorer physics state
+    this.playerPos = new THREE.Vector3(0, 0, 1.6);
+    this.playerVelY = 0;
+    this.playerFacing = Math.PI;
+    this.walkTime = 0;
+    this.nearbyStation = null;
+    this.autoWalkQueue = [];
+    this.autoLaunchGameId = null;
+    this._unsubKeyDown = null;
+
+    // Shimmering dynamic lagoon water under the archipelago (blends cleanly with active island skybox)
+    this.seaMat = new THREE.MeshStandardMaterial({
+      color: 0x0f172a,
+      emissive: 0x1e1b4b,
+      emissiveIntensity: 0.42,
+      roughness: 0.72,
+      metalness: 0.12
+    });
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), this.seaMat);
+    sea.rotation.x = -Math.PI / 2;
+    sea.position.y = -0.62;
+    sea.receiveShadow = true;
+    this.group.add(sea);
+
+    this.worldContentGroup = new THREE.Group();
+    this.group.add(this.worldContentGroup);
+
+    this._buildExplorer();
+    this.rebuildPortals();
+  }
+
+  _assignIslandId(meta) {
+    if (ISLAND_GAME_ASSIGNMENTS[meta.id]) return ISLAND_GAME_ASSIGNMENTS[meta.id];
+    const themes = meta.themes || [];
+    if (themes.includes('george') || themes.includes('bananas')) return 'george';
+    if (themes.includes('blocks') || themes.includes('numberblocks') || themes.includes('alphablocks')) {
+      return 'blocks';
+    }
+    if (themes.includes('christmas') || themes.includes('gingerbread') || themes.includes('hot-chocolate')) {
+      return 'christmas';
+    }
+    if (themes.includes('avatar') || themes.includes('metalbenders')) return 'avatar';
+    if (themes.includes('police')) return 'police';
+    if (themes.includes('halloween') || themes.includes('skeletons') || themes.includes('goosebumps')) {
+      return 'spooky';
+    }
+    return 'center';
+  }
+
+  _computeIslandRadius(gameCount) {
+    return Number(Math.max(5.2, 4.4 + gameCount * 0.92).toFixed(2));
+  }
+
+  _buildArchipelagoLayout(byIsland) {
+    for (const iw of this._islandWeather) {
+      iw.emitter.dispose();
+    }
+    this._islandWeather = [];
+    this._islandsById.clear();
+    this._bridges = [];
+    this._animatedProps = [];
+    this._centerOrbs = [];
+    this._bison = null;
+
+    while (this.worldContentGroup.children.length > 0) {
+      this.worldContentGroup.remove(this.worldContentGroup.children[0]);
+    }
+
+    this.walkableGroup = new THREE.Group();
+    this.worldContentGroup.add(this.walkableGroup);
+
+    // 1. Compute dynamic radius per island from its game count
+    const radii = {};
+    for (const def of ISLAND_DEFS) {
+      const count = (byIsland.get(def.id) || []).length;
+      radii[def.id] = this._computeIslandRadius(count);
+    }
+
+    // 2. Push outer island positions outward if needed so islands & bridges never collide even with huge counts
+    const centerR = radii.center;
+    const baseDist = Math.hypot(18, 13);
+    const minVerticalGap = Math.max(
+      radii.spooky + radii.avatar + 4.5,
+      radii.police + radii.christmas + 4.5
+    );
+    const verticalScale = Math.max(1, minVerticalGap / 26);
+
+    for (const def of ISLAND_DEFS) {
+      let x = def.baseX;
+      let z = def.baseZ * verticalScale;
+      if (def.id === 'blocks') {
+        const minSouth = Math.max(
+          centerR + radii.blocks + 4.4,
+          13 * verticalScale + Math.max(radii.avatar, radii.christmas) + radii.blocks - 5.0
+        );
+        z = Math.max(z, minSouth);
+      } else if (def.id === 'george') {
+        const minNorth = Math.max(
+          centerR + radii.george + 4.4,
+          13 * verticalScale + Math.max(radii.spooky, radii.police) + radii.george - 5.0
+        );
+        z = Math.min(z, -minNorth);
+      } else if (def.id !== 'center') {
+        const minRadialDist = centerR + radii[def.id] + 4.4;
+        const currDist = Math.hypot(x, z);
+        if (currDist < minRadialDist) {
+          const factor = minRadialDist / currDist;
+          x *= factor;
+          z *= factor;
+        }
+      }
+      const island = {
+        ...def,
+        x,
+        z,
+        radius: radii[def.id],
+        gameCount: (byIsland.get(def.id) || []).length,
+        group: new THREE.Group()
+      };
+      island.group.position.set(x, 0, z);
+
+      const platform = MeshFactory.createStagePlatform({
+        radius: island.radius,
+        topColor: def.topColor,
+        rimColor: def.rimColor
+      });
+      island.group.add(platform);
+
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(island.radius * 0.88, island.radius * 0.94, 44),
+        new THREE.MeshBasicMaterial({
+          color: def.accent,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.42
+        })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.11;
+      island.group.add(ring);
+
+      this.walkableGroup.add(island.group);
+      this._islandsById.set(def.id, island);
+      this._addIslandDecor(island);
+
+      const atmo = ISLAND_ATMOSPHERES[def.id] || ISLAND_ATMOSPHERES.center;
+      if (atmo.weather && atmo.weather !== 'none') {
+        const count = def.id === 'christmas' ? 260 : def.id === 'police' ? 220 : 150;
+        const emitter = new WeatherEmitter({
+          type: atmo.weather,
+          count,
+          radius: island.radius + 1.8,
+          opacityScale: 0.92
+        });
+        emitter.setCenter(0, 0);
+        island.group.add(emitter.points);
+        this._islandWeather.push({ id: def.id, emitter });
+      }
+    }
+
+    // 3. Build all 6 themed bridges spanning dynamically between resized islands
+    for (const bdef of BRIDGE_DEFS) {
+      this._buildBridge(bdef);
+    }
+  }
+
+  _addIslandDecor(island) {
+    const g = island.group;
+    const r = island.radius;
+
+    if (island.id === 'center') {
+      const plazaRing = new THREE.Mesh(
+        new THREE.RingGeometry(2.3, 2.6, 36),
+        new THREE.MeshBasicMaterial({
+          color: 0xfbbf24,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.5
+        })
+      );
+      plazaRing.rotation.x = -Math.PI / 2;
+      plazaRing.position.set(0, 0.11, -0.5);
+      g.add(plazaRing);
+
+      const monument = new THREE.Group();
+      monument.position.set(0, 0, -0.5);
+      const ped = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.9, 1.15, 0.85, 8),
+        new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.55, roughness: 0.35 })
+      );
+      ped.position.y = 0.42;
+      monument.add(ped);
+
+      const badge = MeshFactory.createPoliceBadge({ scale: 1.1 });
+      badge.position.y = 1.6;
+      monument.add(badge);
+      this._animatedProps.push({ mesh: badge, baseY: 1.6, bobAmp: 0.14, spinSpeed: 0.9 });
+
+      ['water', 'earth', 'fire', 'air'].forEach((el, idx) => {
+        const orb = MeshFactory.createElementOrb(el);
+        orb.scale.setScalar(0.3);
+        monument.add(orb);
+        this._centerOrbs.push({ orb, angleOffset: (idx / 4) * Math.PI * 2 });
+      });
+      g.add(monument);
+    } else if (island.id === 'spooky') {
+      for (const px of [-r * 0.58, 0, r * 0.58]) {
+        const p = MeshFactory.createPumpkin({ scale: 0.7 });
+        p.position.set(px, 0.08, -r * 0.76);
+        g.add(p);
+      }
+      const tomb = MeshFactory.createTombstone('BOO', { scale: 0.82 });
+      tomb.position.set(-r * 0.68, 0.08, 0);
+      tomb.rotation.y = Math.PI / 2;
+      g.add(tomb);
+    } else if (island.id === 'police') {
+      const badge = MeshFactory.createPoliceBadge({ scale: 1.15 });
+      badge.position.set(0, 2.1, -r * 0.78);
+      g.add(badge);
+      this._animatedProps.push({ mesh: badge, baseY: 2.1, bobAmp: 0.12, spinSpeed: 0.8 });
+    } else if (island.id === 'avatar') {
+      const portalRing = new THREE.Mesh(
+        new THREE.TorusGeometry(1.5, 0.15, 10, 28),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.75 })
+      );
+      portalRing.position.set(0, 1.85, r * 0.72);
+      g.add(portalRing);
+
+      this._bison = MeshFactory.createSkyBisonBuddy({ scale: 0.72 });
+      this._bison.position.set(island.x, 5.1, island.z);
+      this.worldContentGroup.add(this._bison);
+    } else if (island.id === 'christmas') {
+      for (const cx of [-r * 0.62, r * 0.62]) {
+        const tree = MeshFactory.createChristmasTree({ scale: 0.92 });
+        tree.position.set(cx, 0.08, r * 0.62);
+        g.add(tree);
+      }
+    } else if (island.id === 'blocks') {
+      // Numberblocks Step Squad 1, 2, 3 and Alphablocks A, B, C statues
+      [1, 2, 3].forEach((n, idx) => {
+        const nb = MeshFactory.createNumberblock(n, { scale: 0.68, showNumberling: true });
+        nb.position.set(-r * 0.68 + idx * 1.15, 0.08, -r * 0.2);
+        g.add(nb);
+      });
+      ['A', 'B', 'C'].forEach((ch, idx) => {
+        const ab = MeshFactory.createAlphablock(ch, { scale: 0.66 });
+        ab.position.set(r * 0.32 + idx * 1.1, 0.08, -r * 0.2);
+        g.add(ab);
+      });
+    } else if (island.id === 'george') {
+      const monkey = MeshFactory.createCuriousMonkey({ scale: 0.9, wearingHat: true });
+      monkey.position.set(0, 0.08, -0.5);
+      g.add(monkey);
+      for (const bx of [-r * 0.56, r * 0.56]) {
+        const bunch = MeshFactory.createBananaBunch({ scale: 1.1 });
+        bunch.position.set(bx, 0.2, r * 0.2);
+        g.add(bunch);
+      }
+    }
+
+    // Island welcome sign placed neatly on the outer crest so it never blocks game stations
+    const sign = MeshFactory.createBlockTile(island.signTitle, {
+      width: 3.6,
+      height: 0.98,
+      depth: 0.2,
+      color: island.rimColor,
+      bg: '#0f172a',
+      fg: '#ffffff',
+      border: `#${island.accent.toString(16).padStart(6, '0')}`
+    });
+    if (island.id === 'center') {
+      sign.position.set(0, 3.85, -0.5);
+    } else if (island.id === 'spooky' || island.id === 'police' || island.id === 'george') {
+      sign.position.set(0, 4.15, -r * 0.84);
+    } else {
+      sign.position.set(0, 4.15, r * 0.84);
+    }
+    g.add(sign);
+    island.sign = sign;
+  }
+
+  _buildBridge({ a, b, theme }) {
+    const ia = this._islandsById.get(a);
+    const ib = this._islandsById.get(b);
+    const dx = ib.x - ia.x;
+    const dz = ib.z - ia.z;
+    const dist = Math.hypot(dx, dz);
+    const ux = dx / dist;
+    const uz = dz / dist;
+
+    // Span cleanly between dynamic island edges with 1.25 unit overlap onto both platforms
+    const startDist = ia.radius - 1.25;
+    const endDist = dist - ib.radius + 1.25;
+    const spanLen = endDist - startDist;
+    const midDist = (startDist + endDist) / 2;
+    const midX = ia.x + ux * midDist;
+    const midZ = ia.z + uz * midDist;
+    const yaw = Math.atan2(dx, dz);
+
+    const paletteMap = {
+      spooky: { deck: 0x4c1d95, rail: 0xf8fafc, post: 0xf97316 },
+      police: { deck: 0x475569, rail: 0x34d399, post: 0x2563eb },
+      avatar: { deck: 0x0369a1, rail: 0x7dd3fc, post: 0xfbbf24 },
+      christmas: { deck: 0xb45309, rail: 0xf8fafc, post: 0xef4444 },
+      twilight: { deck: 0x312e81, rail: 0xa78bfa, post: 0xfde047 },
+      winter: { deck: 0x64748b, rail: 0xbae6fd, post: 0x22c55e },
+      rainbow: { deck: 0x1e40af, rail: 0xfacc15, post: 0xef4444 },
+      jungle: { deck: 0x92400e, rail: 0x22c55e, post: 0xfacc15 }
+    };
+    const pal = paletteMap[theme] || paletteMap.spooky;
+
+    const bridgeGroup = new THREE.Group();
+    bridgeGroup.position.set(midX, 0, midZ);
+    bridgeGroup.rotation.y = yaw;
+
+    const deck = new THREE.Mesh(
+      new THREE.BoxGeometry(3.3, 0.24, spanLen),
+      new THREE.MeshStandardMaterial({ color: pal.deck, roughness: 0.65 })
+    );
+    deck.position.y = -0.02;
+    deck.receiveShadow = true;
+    bridgeGroup.add(deck);
+
+    const railMat = new THREE.MeshStandardMaterial({ color: pal.rail, roughness: 0.45 });
+    const postMat = new THREE.MeshStandardMaterial({
+      color: pal.post,
+      emissive: pal.post,
+      emissiveIntensity: 0.4
+    });
+
+    for (const sx of [-1.55, 1.55]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, spanLen), railMat);
+      rail.position.set(sx, 0.72, 0);
+      bridgeGroup.add(rail);
+
+      for (const pz of [-spanLen * 0.35, 0, spanLen * 0.35]) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.85, 8), railMat);
+        post.position.set(sx, 0.42, pz);
+        bridgeGroup.add(post);
+
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), postMat);
+        cap.position.set(sx, 0.92, pz);
+        bridgeGroup.add(cap);
+      }
+    }
+
+    if (theme === 'christmas') {
+      for (let z = -spanLen * 0.4; z <= spanLen * 0.4; z += 1.2) {
+        const stripe = new THREE.Mesh(
+          new THREE.BoxGeometry(3.1, 0.04, 0.35),
+          new THREE.MeshStandardMaterial({ color: 0xfef2f2 })
+        );
+        stripe.position.set(0, 0.11, z);
+        bridgeGroup.add(stripe);
+      }
+    } else if (theme === 'police') {
+      const stripe = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.04, spanLen * 0.85),
+        new THREE.MeshBasicMaterial({ color: 0x34d399 })
+      );
+      stripe.position.y = 0.11;
+      bridgeGroup.add(stripe);
+    } else if (theme === 'rainbow') {
+      const rainbowColors = [0xef4444, 0xf97316, 0xfacc15, 0x22c55e, 0x38bdf8, 0xa855f7];
+      let idx = 0;
+      for (let z = -spanLen * 0.42; z <= spanLen * 0.42; z += 1.05) {
+        const stripe = new THREE.Mesh(
+          new THREE.BoxGeometry(3.0, 0.045, 0.55),
+          new THREE.MeshBasicMaterial({ color: rainbowColors[idx % rainbowColors.length] })
+        );
+        stripe.position.set(0, 0.11, z);
+        bridgeGroup.add(stripe);
+        idx += 1;
+      }
+    }
+
+    this.walkableGroup.add(bridgeGroup);
+
+    this._bridges.push({
+      a,
+      b,
+      midX,
+      midZ,
+      ux,
+      uz,
+      halfLen: spanLen / 2,
+      halfWidth: 1.55
+    });
+  }
+
+  _buildExplorer() {
+    this.explorer = MeshFactory.createExplorerCharacter({ scale: 0.95 });
+    this.explorer.position.copy(this.playerPos);
+    this.group.add(this.explorer);
+
+    this.targetRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.55, 1.9, 32),
+      new THREE.MeshBasicMaterial({
+        color: 0xfde047,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.88
+      })
+    );
+    this.targetRing.rotation.x = -Math.PI / 2;
+    this.targetRing.visible = false;
+    this.group.add(this.targetRing);
+  }
+
+  _buildPropForGame(meta) {
+    switch (meta.id) {
+      case 'skeleton-count': {
+        const g = new THREE.Group();
+        const sk = MeshFactory.createSkeleton({ scale: 0.78 });
+        sk.position.set(-0.32, 0, 0);
+        g.add(sk);
+        this._skeletons.push(sk);
+        const pump = MeshFactory.createPumpkin({ scale: 0.7 });
+        pump.position.set(0.52, 0, 0.25);
+        g.add(pump);
+        return g;
+      }
+      case 'metalbender-vault': {
+        const p = MeshFactory.createMetalPlate('2+3', { width: 1.45, height: 1.15, dotCount: 5 });
+        p.position.y = 0.95;
+        return p;
+      }
+      case 'police-phonics-patrol': {
+        const cruiser = MeshFactory.createPoliceCruiser({ scale: 0.72 });
+        cruiser.rotation.y = Math.PI / 5;
+        this._cruisers.push(cruiser);
+        return cruiser;
+      }
+      case 'goosebumps-slime-words': {
+        const book = MeshFactory.createGoosebumpsBook({ scale: 0.7 });
+        book.position.y = 0.82;
+        book.rotation.x = 0.28;
+        return book;
+      }
+      case 'cabbage-subtraction': {
+        const g = new THREE.Group();
+        const cart = MeshFactory.createCabbageCart({ scale: 0.54 });
+        g.add(cart);
+        for (let i = 0; i < 3; i++) {
+          const c = MeshFactory.createCabbage({ scale: 0.55 });
+          c.position.set((i - 1) * 0.4, 0.72, 0);
+          g.add(c);
+        }
+        return g;
+      }
+      case 'element-rhyme-dojo': {
+        const orb = MeshFactory.createElementOrb('fire', { label: 'CAT', emoji: '🔥' });
+        orb.scale.setScalar(0.72);
+        orb.position.y = 1.1;
+        return orb;
+      }
+      case 'haunted-balance': {
+        const g = new THREE.Group();
+        const ghost = MeshFactory.createGhost({ scale: 0.8 });
+        ghost.position.set(-0.35, 0.2, 0);
+        g.add(ghost);
+        const pump = MeshFactory.createPumpkin({ scale: 0.62 });
+        pump.position.set(0.48, 0, 0.2);
+        g.add(pump);
+        return g;
+      }
+      case 'meteor-letter-hunt': {
+        const met = MeshFactory.createMeteorite('Aa', { scale: 0.78 });
+        met.position.y = 1.1;
+        return met;
+      }
+      case 'hot-cocoa-count-20': {
+        const g = new THREE.Group();
+        g.add(MeshFactory.createHotChocolateMug({ scale: 0.58 }));
+        for (let i = -1; i <= 1; i++) {
+          const m = MeshFactory.createMarshmallow({ scale: 0.6 });
+          m.position.set(i * 0.24, 1.12, 0.08);
+          g.add(m);
+        }
+        return g;
+      }
+      case 'snowman-hangman':
+        return MeshFactory.createSnowman({ scale: 0.68 });
+      case 'magic-e-phonics': {
+        const t = MeshFactory.createBlockTile('CAPE', {
+          width: 1.45,
+          height: 1.15,
+          color: 0xe11d48,
+          bg: '#4c0519',
+          fg: '#fef08a',
+          border: '#fda4af',
+          emoji: '✨'
+        });
+        t.position.y = 0.95;
+        return t;
+      }
+      case 'gingerbread-geometry':
+        return MeshFactory.createGingerbreadHouse({ scale: 0.54 });
+      case 'christmas-color-lights': {
+        const g = new THREE.Group();
+        g.add(MeshFactory.createChristmasTree({ scale: 0.58 }));
+        const orn = MeshFactory.createOrnament(0xef4444, { scale: 0.36 });
+        orn.position.set(0.55, 0.85, 0.35);
+        g.add(orn);
+        return g;
+      }
+      case 'gingerbread-patterns': {
+        const g = new THREE.Group();
+        const cane = MeshFactory.createCandyCane({ scale: 0.85 });
+        cane.position.set(-0.32, 0, 0);
+        g.add(cane);
+        const orn = MeshFactory.createOrnament(0x22c55e, { scale: 0.5 });
+        orn.position.set(0.42, 0.62, 0);
+        g.add(orn);
+        return g;
+      }
+      case 'split-math-race': {
+        const g = new THREE.Group();
+        const c1 = MeshFactory.createPoliceCruiser({ scale: 0.58, bodyColor: 0x1e3a8a });
+        c1.position.set(-0.42, 0, 0.22);
+        c1.rotation.y = 0.4;
+        g.add(c1);
+        const c2 = MeshFactory.createPoliceCruiser({ scale: 0.58, bodyColor: 0x991b1b });
+        c2.position.set(0.5, 0, -0.22);
+        c2.rotation.y = 0.4;
+        g.add(c2);
+        return g;
+      }
+      case 'split-count-collect':
+        return MeshFactory.createSkyBisonBuddy({ scale: 0.68 });
+      case 'skip-count-bridge': {
+        const t = MeshFactory.createBlockTile('2·4·6', {
+          width: 1.45,
+          height: 1.15,
+          color: 0x7c3aed,
+          bg: '#2e1065',
+          fg: '#ffffff',
+          border: '#c4b5fd',
+          emoji: '🌉'
+        });
+        t.position.y = 0.95;
+        return t;
+      }
+      case 'monster-equation-lab': {
+        const t = MeshFactory.createBlockTile('3×4=?', {
+          width: 1.45,
+          height: 1.15,
+          color: 0xe11d48,
+          bg: '#4c0519',
+          fg: '#fef08a',
+          border: '#fda4af',
+          emoji: '🧮'
+        });
+        t.position.y = 0.95;
+        return t;
+      }
+      case 'sentence-builder-train': {
+        const t = MeshFactory.createBlockTile('READ', {
+          width: 1.45,
+          height: 1.15,
+          color: 0x0284c7,
+          bg: '#0c4a6e',
+          fg: '#ffffff',
+          border: '#7dd3fc',
+          emoji: '🚂'
+        });
+        t.position.y = 0.95;
+        return t;
+      }
+      case 'compound-blends-forge': {
+        const t = MeshFactory.createBlockTile('ST·TR', {
+          width: 1.45,
+          height: 1.15,
+          color: 0xd97706,
+          bg: '#451a03',
+          fg: '#fef08a',
+          border: '#fbbf24',
+          emoji: '⚒️'
+        });
+        t.position.y = 0.95;
+        return t;
+      }
+      case 'numberblocks-counting':
+        return MeshFactory.createNumberblock(4, { scale: 0.82 });
+      case 'numberblocks-addition': {
+        const g = new THREE.Group();
+        const n1 = MeshFactory.createNumberblock(2, { scale: 0.65 });
+        n1.position.set(-0.48, 0, 0);
+        g.add(n1);
+        const n2 = MeshFactory.createNumberblock(3, { scale: 0.65 });
+        n2.position.set(0.48, 0, 0);
+        g.add(n2);
+        return g;
+      }
+      case 'numberblocks-patterns':
+        return MeshFactory.createNumberblock(7, { scale: 0.56 });
+      case 'alphablocks-spell': {
+        const g = new THREE.Group();
+        const a = MeshFactory.createAlphablock('C', { scale: 0.58 });
+        a.position.set(-0.55, 0, 0);
+        g.add(a);
+        const b = MeshFactory.createAlphablock('A', { scale: 0.58 });
+        b.position.set(0.05, 0, 0);
+        g.add(b);
+        const c = MeshFactory.createAlphablock('T', { scale: 0.58 });
+        c.position.set(0.65, 0, 0);
+        g.add(c);
+        return g;
+      }
+      case 'alphablocks-reading':
+        return MeshFactory.createAlphablock('A', { scale: 0.85 });
+      case 'george-banana-share': {
+        const g = new THREE.Group();
+        const m = MeshFactory.createCuriousMonkey({ scale: 0.65 });
+        m.position.set(-0.35, 0, 0);
+        g.add(m);
+        const b = MeshFactory.createBananaBunch({ scale: 0.85 });
+        b.position.set(0.5, 0.1, 0.2);
+        g.add(b);
+        return g;
+      }
+      case 'george-banana-shop': {
+        const g = new THREE.Group();
+        const c = MeshFactory.createCoin(5, { scale: 0.82 });
+        c.position.set(-0.35, 0.8, 0);
+        g.add(c);
+        const b = MeshFactory.createBananaBunch({ scale: 0.85 });
+        b.position.set(0.55, 0.15, 0.2);
+        g.add(b);
+        return g;
+      }
+      case 'george-clock-time': {
+        const clk = MeshFactory.createAnalogClock(3, 0, { scale: 0.72 });
+        clk.position.y = 0.95;
+        return clk;
+      }
+      case 'george-jungle-puzzles':
+        return MeshFactory.createYellowHat({ scale: 1.05 });
+      default: {
+        const t = MeshFactory.createBlockTile(meta.icon || '⭐', {
+          width: 1.4,
+          height: 1.4,
+          color: new THREE.Color(meta.color || '#6366f1').getHex(),
+          bg: '#1e1b4b',
+          fg: '#ffffff',
+          border: meta.color || '#fbbf24'
+        });
+        t.position.y = 0.95;
+        return t;
+      }
+    }
+  }
+
+  /** Computes clean station angles along each island's safe outer arc away from bridges. */
+  _getStationCoords(island, idx, count) {
+    const ringR = island.id === 'center' ? island.radius - 2.6 : island.radius - 2.65;
+    if (island.id === 'center') {
+      const fixed = [0, Math.PI, -Math.PI * 0.65, Math.PI * 0.35];
+      const angle = idx < fixed.length ? fixed[idx] : (idx / Math.max(1, count)) * Math.PI * 2;
+      return {
+        wx: island.x + Math.cos(angle) * ringR,
+        wz: island.z + Math.sin(angle) * ringR
+      };
+    }
+
+    const arcMap = {
+      spooky: [-Math.PI * 1.25, -Math.PI * 0.42],
+      police: [-Math.PI * 0.58, Math.PI * 0.25],
+      avatar: [Math.PI * 0.36, Math.PI * 1.28],
+      christmas: [-Math.PI * 0.28, Math.PI * 0.64],
+      blocks: [Math.PI * 0.06, Math.PI * 0.94],
+      george: [-Math.PI * 0.92, -Math.PI * 0.08]
+    };
+    const [a0, a1] = arcMap[island.id] || [0, Math.PI * 1.5];
+    if (count === 1) {
+      const mid = (a0 + a1) / 2;
+      return {
+        wx: island.x + Math.cos(mid) * (ringR * 0.65),
+        wz: island.z + Math.sin(mid) * (ringR * 0.65)
+      };
+    }
+    const t = idx / (count - 1);
+    const angle = a0 + t * (a1 - a0);
+    return {
+      wx: island.x + Math.cos(angle) * ringR,
+      wz: island.z + Math.sin(angle) * ringR
+    };
+  }
+
+  rebuildPortals() {
+    this._unregisterClickables();
+    this._skeletons = [];
+    this._cruisers = [];
+    this._stations = [];
+
+    const byIsland = new Map();
+    for (const def of ISLAND_DEFS) byIsland.set(def.id, []);
+    for (const meta of this.registry.getAllMetas()) {
+      const iid = this._assignIslandId(meta);
+      byIsland.get(iid).push(meta);
+    }
+
+    this._buildArchipelagoLayout(byIsland);
+
+    this._portalsGroup = new THREE.Group();
+    for (const [islandId, list] of byIsland.entries()) {
+      const island = this._islandsById.get(islandId);
+
+      list.forEach((meta, idx) => {
+        const { wx, wz } = this._getStationCoords(island, idx, list.length);
+
+        const station = new THREE.Group();
+        station.position.set(wx, 0, wz);
+        station.lookAt(island.x, 0, island.z);
+
+        const padColor = new THREE.Color(meta.color || '#6366f1').getHex();
+        const pad = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.3, 1.48, 0.26, 20),
+          new THREE.MeshStandardMaterial({
+            color: 0x1e293b,
+            emissive: padColor,
+            emissiveIntensity: 0.28,
+            roughness: 0.45
+          })
+        );
+        pad.position.y = 0.13;
+        pad.receiveShadow = true;
+        station.add(pad);
+
+        const prop = this._buildPropForGame(meta);
+        prop.position.y += 0.28;
+        station.add(prop);
+
+        const sign = MeshFactory.createBlockTile(meta.title.toUpperCase(), {
+          width: 2.65,
+          height: 1.0,
+          depth: 0.16,
+          color: padColor,
+          bg: '#0f172a',
+          fg: '#ffffff',
+          border: meta.color || '#fbbf24',
+          subtext: meta.splitScreen ? '2P SPLIT-SCREEN' : meta.category.toUpperCase()
+        });
+        sign.position.set(0, 2.65, 0);
+        station.add(sign);
+
+        const hitMesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.5, 1.5, 3.0, 12),
+          new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+        );
+        hitMesh.position.y = 1.5;
+        station.add(hitMesh);
+
+        this._portalsGroup.add(station);
+        const stObj = {
+          meta,
+          islandId,
+          wx,
+          wz,
+          station,
+          pad,
+          prop,
+          sign,
+          isFilteredOut: false
+        };
+        station.userData.stationObj = stObj;
+        this._stations.push(stObj);
+      });
+    }
+
+    this.worldContentGroup.add(this._portalsGroup);
+    if (this._matchedIds) {
+      this.applyFilter(this._matchedIds);
+    }
+    if (this.active) {
+      this._registerClickables();
+    }
+  }
+
+  /**
+   * Desaturates and darkens 3D game stations that are filtered out, while keeping matched stations vibrant!
+   */
+  applyFilter(matchedIdsSet) {
+    this._matchedIds = matchedIdsSet ? new Set(matchedIdsSet) : null;
+    for (const st of this._stations) {
+      const matched = !this._matchedIds || this._matchedIds.has(st.meta.id);
+      st.isFilteredOut = !matched;
+
+      st.station.traverse((obj) => {
+        if (!obj.isMesh || !obj.material) return;
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const mat of mats) {
+          if (mat.opacity === 0) continue;
+          if (!mat.userData.__origSaved) {
+            mat.userData.__origSaved = true;
+            mat.userData.__origColor = mat.color ? mat.color.clone() : null;
+            mat.userData.__origEmissive = mat.emissive ? mat.emissive.clone() : null;
+            mat.userData.__origEmissiveInt = mat.emissiveIntensity ?? 0;
+            mat.userData.__origMap = mat.map || null;
+            mat.userData.__origEmissiveMap = mat.emissiveMap || null;
+          }
+
+          if (matched) {
+            if (mat.userData.__origColor && mat.color) mat.color.copy(mat.userData.__origColor);
+            if (mat.userData.__origEmissive && mat.emissive) mat.emissive.copy(mat.userData.__origEmissive);
+            if ('emissiveIntensity' in mat) mat.emissiveIntensity = mat.userData.__origEmissiveInt;
+            if (mat.userData.__origMap && mat.map !== mat.userData.__origMap) {
+              mat.map = mat.userData.__origMap;
+              mat.needsUpdate = true;
+            }
+            if ('emissiveMap' in mat && mat.emissiveMap !== mat.userData.__origEmissiveMap) {
+              mat.emissiveMap = mat.userData.__origEmissiveMap;
+              mat.needsUpdate = true;
+            }
+          } else {
+            if (mat.userData.__origMap) {
+              const gTex = getGrayscaleTexture(mat.userData.__origMap);
+              if (gTex && mat.map !== gTex) {
+                mat.map = gTex;
+                mat.needsUpdate = true;
+              }
+              if (mat.color) mat.color.setRGB(0.42, 0.42, 0.42);
+            } else if (mat.userData.__origColor && mat.color) {
+              const oc = mat.userData.__origColor;
+              const lum = (oc.r * 0.299 + oc.g * 0.587 + oc.b * 0.114) * 0.26;
+              mat.color.setRGB(lum, lum, lum);
+            }
+            if ('emissiveMap' in mat && mat.emissiveMap) {
+              mat.emissiveMap = null;
+              mat.needsUpdate = true;
+            }
+            if (mat.emissive) mat.emissive.setHex(0x000000);
+            if ('emissiveIntensity' in mat) mat.emissiveIntensity = 0;
+          }
+        }
+      });
+    }
+  }
+
+  _unregisterClickables() {
+    for (const entry of this._clickables) {
+      this.engine.unregisterInteractive(entry);
+    }
+    this._clickables = [];
+  }
+
+  _registerClickables() {
+    this._unregisterClickables();
+
+    for (const st of this._stations) {
+      const entry = this.engine.registerInteractive(st.station, {
+        hoverScale: 1.09,
+        onClick: () => {
+          this.audio.playClick();
+          this.walkToStationAndSelect(st);
+        }
+      });
+      this._clickables.push(entry);
+    }
+
+    const groundEntry = this.engine.registerInteractive(this.walkableGroup, {
+      hoverScale: 1.0,
+      cursor: 'default',
+      onClick: (hit) => {
+        if (!hit || !hit.point) return;
+        const tx = hit.point.x;
+        const tz = hit.point.z;
+        const targetIsland = this._findIslandAt(tx, tz);
+        this.autoLaunchGameId = null;
+        this.autoWalkQueue = this._buildPathTo(targetIsland ? targetIsland.id : null, tx, tz);
+      }
+    });
+    this._clickables.push(groundEntry);
+  }
+
+  _findIslandAt(x, z) {
+    let best = null;
+    let bestDist = Infinity;
+    for (const island of this._islandsById.values()) {
+      const d = Math.hypot(x - island.x, z - island.z);
+      if (d <= island.radius && d < bestDist) {
+        best = island;
+        bestDist = d;
+      }
+    }
+    return best;
+  }
+
+  _findClosestIsland(x, z) {
+    let best = null;
+    let bestDist = Infinity;
+    for (const island of this._islandsById.values()) {
+      const d = Math.hypot(x - island.x, z - island.z);
+      if (d < bestDist) {
+        best = island;
+        bestDist = d;
+      }
+    }
+    return best;
+  }
+
+  _buildPathTo(targetIslandId, targetX, targetZ) {
+    const startIsland = this._findClosestIsland(this.playerPos.x, this.playerPos.z);
+    if (!startIsland || !targetIslandId || startIsland.id === targetIslandId) {
+      return [{ x: targetX, z: targetZ }];
+    }
+
+    const queue = [[startIsland.id]];
+    const visited = new Set([startIsland.id]);
+    let foundPath = null;
+
+    while (queue.length > 0) {
+      const path = queue.shift();
+      const curr = path[path.length - 1];
+      if (curr === targetIslandId) {
+        foundPath = path;
+        break;
+      }
+      for (const br of this._bridges) {
+        const next = br.a === curr ? br.b : br.b === curr ? br.a : null;
+        if (next && !visited.has(next)) {
+          visited.add(next);
+          queue.push([...path, next]);
+        }
+      }
+    }
+
+    if (!foundPath || foundPath.length < 2) {
+      return [{ x: targetX, z: targetZ }];
+    }
+
+    const waypoints = [];
+    for (let i = 0; i < foundPath.length - 1; i++) {
+      const u = foundPath[i];
+      const v = foundPath[i + 1];
+      const br = this._bridges.find((b) => (b.a === u && b.b === v) || (b.a === v && b.b === u));
+      const iv = this._islandsById.get(v);
+      if (br) {
+        waypoints.push({ x: br.midX, z: br.midZ });
+      }
+      if (i < foundPath.length - 2 && iv) {
+        waypoints.push({ x: iv.x, z: iv.z });
+      }
+    }
+    waypoints.push({ x: targetX, z: targetZ });
+    return waypoints;
+  }
+
+  walkToStationAndSelect(st) {
+    const island = this._islandsById.get(st.islandId);
+    const dx = island.x - st.wx;
+    const dz = island.z - st.wz;
+    const len = Math.max(0.01, Math.hypot(dx, dz));
+    const ax = st.wx + (dx / len) * 1.45;
+    const az = st.wz + (dz / len) * 1.45;
+
+    this.autoLaunchGameId = st.meta.id;
+    this.autoWalkQueue = this._buildPathTo(st.islandId, ax, az);
+  }
+
+  _isWalkable(x, z) {
+    for (const island of this._islandsById.values()) {
+      if (Math.hypot(x - island.x, z - island.z) <= island.radius - 0.5) {
+        return true;
+      }
+    }
+    for (const br of this._bridges) {
+      const dx = x - br.midX;
+      const dz = z - br.midZ;
+      const along = dx * br.ux + dz * br.uz;
+      const perp = Math.abs(-dx * br.uz + dz * br.ux);
+      if (Math.abs(along) <= br.halfLen && perp <= br.halfWidth) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  _computeBlendedAtmosphere(px, pz) {
+    let bestIsland = null;
+    let bestDist = Infinity;
+    const weights = [];
+
+    for (const isl of this._islandsById.values()) {
+      const dist = Math.hypot(px - isl.x, pz - isl.z);
+      const edgeDist = Math.max(0, dist - isl.radius);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestIsland = isl;
+      }
+      if (edgeDist === 0) {
+        return {
+          primaryId: isl.id,
+          weights: [{ id: isl.id, weight: 1 }]
+        };
+      }
+      const w = 1 / Math.pow(edgeDist + 0.65, 2.2);
+      weights.push({ id: isl.id, weight: w });
+    }
+
+    const total = weights.reduce((s, item) => s + item.weight, 0) || 1;
+    const norm = weights.map((item) => ({ id: item.id, weight: item.weight / total }));
+    return {
+      primaryId: bestIsland ? bestIsland.id : 'center',
+      weights: norm
+    };
+  }
+
+  _updateAtmosphere(immediate = false) {
+    const { primaryId, weights } = this._computeBlendedAtmosphere(this.playerPos.x, this.playerPos.z);
+    this.currentIslandId = primaryId;
+    this._lastAtmoWeights = weights;
+    const blended = blendAtmospheres(weights);
+    this.engine.setEnvironmentTheme(blended, { immediate });
+
+    const domAtmo = ISLAND_ATMOSPHERES[primaryId] || ISLAND_ATMOSPHERES.center;
+    const domWeight = weights.find((w) => w.id === primaryId)?.weight ?? 1;
+    const baseOpacity = primaryId === 'center' ? 0.3 : primaryId === 'christmas' ? 0.95 : 0.78;
+    this.engine.setWeather(domAtmo.weather, baseOpacity * Math.max(0.35, domWeight), { immediate });
+
+    if (this.seaMat && this.engine._envCurrent) {
+      this.seaMat.color.copy(this.engine._envCurrent.seaColor);
+      this.seaMat.emissive.copy(this.engine._envCurrent.seaEmissive);
+    }
+  }
+
+  getCurrentAtmosphere() {
+    return {
+      islandId: this.currentIslandId,
+      weights: this._lastAtmoWeights || [],
+      ...this.engine.getEnvironmentSnapshot()
+    };
+  }
+
+  enter() {
+    this.active = true;
+    this.autoWalkQueue = [];
+    this.autoLaunchGameId = null;
+    this.engine.scene.add(this.group);
+    this._updateAtmosphere(true);
+
+    const camPos = new THREE.Vector3(this.playerPos.x, 12.2, this.playerPos.z + 14.5);
+    const camLook = new THREE.Vector3(this.playerPos.x, 0.5, this.playerPos.z - 1.6);
+    this.engine.setCameraView(camPos, camLook, true);
+
+    this._registerClickables();
+
+    if (this._unsubKeyDown) this._unsubKeyDown();
+    this._unsubKeyDown = this.engine.onKeyDown((code, ev) => {
+      if (!this.active) return;
+      if (code === 'Space' && this.playerPos.y <= 0.03) {
+        if (ev) ev.preventDefault();
+        this.playerVelY = 9.0;
+        this.audio.playClick();
+      } else if (code === 'KeyE' || code === 'Enter' || code === 'NumpadEnter') {
+        if (this.nearbyStation) {
+          if (ev) ev.preventDefault();
+          this.audio.playClick();
+          this.onLaunchGame(this.nearbyStation.meta.id);
+        }
+      }
+    });
+  }
+
+  exit() {
+    this.active = false;
+    this.autoWalkQueue = [];
+    this.autoLaunchGameId = null;
+    if (this._unsubKeyDown) {
+      this._unsubKeyDown();
+      this._unsubKeyDown = null;
+    }
+    this._unregisterClickables();
+    this.engine.setWeather('none', 0, { immediate: true });
+    this.engine.scene.remove(this.group);
+    if (this.onNearbyChange) this.onNearbyChange(null);
+  }
+
+  update(dt, elapsed) {
+    if (!this.active) return;
+
+    const up = this.engine.isKeyDown('KeyW') || this.engine.isKeyDown('ArrowUp');
+    const down = this.engine.isKeyDown('KeyS') || this.engine.isKeyDown('ArrowDown');
+    const left = this.engine.isKeyDown('KeyA') || this.engine.isKeyDown('ArrowLeft');
+    const right = this.engine.isKeyDown('KeyD') || this.engine.isKeyDown('ArrowRight');
+
+    let mx = (right ? 1 : 0) - (left ? 1 : 0);
+    let mz = (down ? 1 : 0) - (up ? 1 : 0);
+    let moving = false;
+    let speed = 10.8;
+
+    if (mx !== 0 || mz !== 0) {
+      this.autoWalkQueue = [];
+      this.autoLaunchGameId = null;
+      const len = Math.hypot(mx, mz);
+      mx /= len;
+      mz /= len;
+      moving = true;
+    } else if (this.autoWalkQueue.length > 0) {
+      const target = this.autoWalkQueue[0];
+      const dx = target.x - this.playerPos.x;
+      const dz = target.z - this.playerPos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 0.65) {
+        this.autoWalkQueue.shift();
+        if (this.autoWalkQueue.length === 0 && this.autoLaunchGameId) {
+          const gid = this.autoLaunchGameId;
+          this.autoLaunchGameId = null;
+          this.onLaunchGame(gid);
+          return;
+        }
+      } else {
+        mx = dx / dist;
+        mz = dz / dist;
+        moving = true;
+        speed = 13.5;
+      }
+    }
+
+    if (moving) {
+      const nx = this.playerPos.x + mx * speed * dt;
+      const nz = this.playerPos.z + mz * speed * dt;
+      if (this._isWalkable(nx, nz)) {
+        this.playerPos.x = nx;
+        this.playerPos.z = nz;
+      } else if (this._isWalkable(nx, this.playerPos.z)) {
+        this.playerPos.x = nx;
+      } else if (this._isWalkable(this.playerPos.x, nz)) {
+        this.playerPos.z = nz;
+      }
+      this.playerFacing = Math.atan2(mx, mz);
+      this.walkTime += dt * 13;
+    }
+
+    if (this.playerPos.y > 0 || this.playerVelY > 0) {
+      this.playerPos.y += this.playerVelY * dt;
+      this.playerVelY -= 24 * dt;
+      if (this.playerPos.y <= 0) {
+        this.playerPos.y = 0;
+        this.playerVelY = 0;
+      }
+    }
+
+    this.explorer.position.set(this.playerPos.x, 0.08, this.playerPos.z);
+    const { rig, leftLeg, rightLeg, leftArm, rightArm, shadow } = this.explorer.userData;
+    rig.position.y = this.playerPos.y;
+    rig.rotation.y = this.playerFacing;
+
+    const swing = moving && this.playerPos.y < 0.1 ? Math.sin(this.walkTime) * 0.65 : 0;
+    leftLeg.rotation.x = swing;
+    rightLeg.rotation.x = -swing;
+    leftArm.rotation.x = -swing * 0.8;
+    rightArm.rotation.x = swing * 0.8;
+
+    const shadowScale = Math.max(0.45, 1 - this.playerPos.y * 0.18);
+    shadow.scale.setScalar(shadowScale);
+
+    const camPos = new THREE.Vector3(this.playerPos.x, 12.2, this.playerPos.z + 14.5);
+    const camLook = new THREE.Vector3(this.playerPos.x, 0.5, this.playerPos.z - 1.6);
+    this.engine.setCameraView(camPos, camLook);
+
+    this._updateAtmosphere(false);
+    for (const iw of this._islandWeather) {
+      iw.emitter.update(dt, elapsed);
+    }
+
+    let closest = null;
+    let closestDist = 2.75;
+    for (const st of this._stations) {
+      const d = Math.hypot(this.playerPos.x - st.wx, this.playerPos.z - st.wz);
+      if (d < closestDist) {
+        closest = st;
+        closestDist = d;
+      }
+    }
+
+    if (closest !== this.nearbyStation) {
+      this.nearbyStation = closest;
+      if (this.onNearbyChange) {
+        this.onNearbyChange(closest ? closest.meta : null);
+      }
+    }
+
+    if (closest) {
+      this.targetRing.visible = true;
+      this.targetRing.position.set(closest.wx, 0.14, closest.wz);
+      this.targetRing.scale.setScalar(1 + Math.sin(elapsed * 6) * 0.08);
+    } else {
+      this.targetRing.visible = false;
+    }
+
+    for (const item of this._animatedProps) {
+      item.mesh.position.y = item.baseY + Math.sin(elapsed * 2.2) * item.bobAmp;
+      item.mesh.rotation.y = elapsed * item.spinSpeed;
+    }
+
+    for (const item of this._centerOrbs) {
+      const a = elapsed * 0.9 + item.angleOffset;
+      item.orb.position.set(Math.cos(a) * 1.6, 1.55 + Math.sin(elapsed * 2 + a) * 0.2, Math.sin(a) * 1.6);
+      item.orb.rotation.y = elapsed * 1.5;
+    }
+
+    if (this._bison) {
+      const avatarIsland = this._islandsById.get('avatar');
+      const ax = avatarIsland ? avatarIsland.x : -18;
+      const az = avatarIsland ? avatarIsland.z : 13;
+      const orbitR = avatarIsland ? avatarIsland.radius * 0.55 : 5.2;
+      const a = elapsed * 0.35;
+      this._bison.position.set(ax + Math.cos(a) * orbitR, 4.9 + Math.sin(elapsed * 1.8) * 0.35, az + Math.sin(a) * orbitR);
+      this._bison.rotation.y = -a + Math.PI / 2;
+    }
+
+    for (const sk of this._skeletons) {
+      if (sk.userData.leftArm && sk.userData.rightArm) {
+        sk.userData.leftArm.rotation.z = 0.55 + Math.sin(elapsed * 5.2) * 0.42;
+        sk.userData.rightArm.rotation.z = -0.55 - Math.sin(elapsed * 5.2) * 0.42;
+      }
+    }
+
+    for (const c of this._cruisers) {
+      const redOn = Math.sin(elapsed * 11) > 0;
+      if (c.userData.redLight && c.userData.blueLight) {
+        c.userData.redLight.emissiveIntensity = redOn ? 2.2 : 0.2;
+        c.userData.blueLight.emissiveIntensity = redOn ? 0.2 : 2.2;
+      }
+    }
+
+    for (const island of this._islandsById.values()) {
+      if (island.sign) {
+        island.sign.lookAt(this.engine.camera.position);
+      }
+    }
+
+    this._stations.forEach((st, idx) => {
+      if (!st.isFilteredOut) {
+        st.sign.position.y = 2.65 + Math.sin(elapsed * 2 + idx) * 0.08;
+      }
+      st.sign.lookAt(this.engine.camera.position);
+    });
+  }
+}

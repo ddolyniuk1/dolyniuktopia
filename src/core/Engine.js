@@ -1,0 +1,633 @@
+import * as THREE from 'three';
+import { ISLAND_ATMOSPHERES, WeatherEmitter } from './Atmospheres.js';
+
+const DEFAULT_ENV = ISLAND_ATMOSPHERES.center;
+
+function makeEnvState(src = DEFAULT_ENV) {
+  return {
+    skyTop: new THREE.Color(src.skyTop ?? DEFAULT_ENV.skyTop),
+    skyHorizon: new THREE.Color(src.skyHorizon ?? src.fogColor ?? src.skyTop ?? DEFAULT_ENV.skyHorizon),
+    skyBottom: new THREE.Color(src.skyBottom ?? src.fogColor ?? src.skyTop ?? DEFAULT_ENV.skyBottom),
+    fogColor: new THREE.Color(src.fogColor ?? src.skyHorizon ?? src.skyTop ?? DEFAULT_ENV.fogColor),
+    seaColor: new THREE.Color(src.seaColor ?? DEFAULT_ENV.seaColor),
+    seaEmissive: new THREE.Color(src.seaEmissive ?? DEFAULT_ENV.seaEmissive),
+    fogDensity: src.fogDensity ?? DEFAULT_ENV.fogDensity,
+    moonColor: new THREE.Color(src.moonColor ?? DEFAULT_ENV.moonColor),
+    sunColor: new THREE.Color(src.sunColor ?? src.moonColor ?? DEFAULT_ENV.sunColor),
+    sunStrength: src.sunStrength ?? DEFAULT_ENV.sunStrength,
+    auroraColor: new THREE.Color(src.auroraColor ?? DEFAULT_ENV.auroraColor),
+    auroraStrength: src.auroraStrength ?? DEFAULT_ENV.auroraStrength,
+    starOpacity: src.starOpacity ?? DEFAULT_ENV.starOpacity,
+    hemiSky: new THREE.Color(src.hemiSky ?? DEFAULT_ENV.hemiSky),
+    hemiGround: new THREE.Color(src.hemiGround ?? DEFAULT_ENV.hemiGround),
+    hemiIntensity: src.hemiIntensity ?? DEFAULT_ENV.hemiIntensity,
+    dirColor: new THREE.Color(src.dirColor ?? DEFAULT_ENV.dirColor),
+    dirIntensity: src.dirIntensity ?? DEFAULT_ENV.dirIntensity,
+    rimColor: new THREE.Color(src.rimColor ?? DEFAULT_ENV.rimColor),
+    rimIntensity: src.rimIntensity ?? DEFAULT_ENV.rimIntensity,
+    exposure: src.exposure ?? DEFAULT_ENV.exposure
+  };
+}
+
+/**
+ * Shared Three.js rendering engine, blended shader skybox, atmospheric lighting/weather,
+ * damped camera controller, touch-friendly raycaster, and tween system.
+ */
+export class Engine {
+  constructor(container) {
+    this.container = container;
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(DEFAULT_ENV.skyTop);
+    this.scene.fog = new THREE.FogExp2(DEFAULT_ENV.fogColor, DEFAULT_ENV.fogDensity);
+
+    const width = container.clientWidth || window.innerWidth;
+    const height = container.clientHeight || window.innerHeight;
+    this._viewWidth = width;
+    this._viewHeight = height;
+    this.splitScreen = null;
+
+    this.camera = new THREE.PerspectiveCamera(46, width / height, 0.1, 260);
+    this.camera.position.set(0, 6.5, 14.5);
+
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance'
+    });
+    this.renderer.setSize(width, height);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = DEFAULT_ENV.exposure;
+    container.appendChild(this.renderer.domElement);
+
+    // Camera damping targets
+    this._camTargetPos = new THREE.Vector3(0, 6.5, 14.5);
+    this._camTargetLook = new THREE.Vector3(0, 1.4, 0);
+    this._camCurrentLook = new THREE.Vector3(0, 1.4, 0);
+
+    // Smoothly blended skybox & lighting states
+    this._envCurrent = makeEnvState(DEFAULT_ENV);
+    this._envTarget = makeEnvState(DEFAULT_ENV);
+    this._weatherCurrentOpacity = 0;
+    this._weatherTargetOpacity = 0;
+    this._weatherTargetType = 'none';
+
+    // Interaction & raycasting
+    this.raycaster = new THREE.Raycaster();
+    this.pointer = new THREE.Vector2(-99, -99);
+    this.interactives = [];
+    this.hoveredEntry = null;
+
+    // Tweens, keyboard & update hooks
+    this.tweens = [];
+    this.updateHooks = new Set();
+    this.keysDown = new Set();
+    this._keyDownHooks = new Set();
+    this.clock = new THREE.Clock();
+    this.elapsed = 0;
+    this._rafId = null;
+
+    this._setupAtmosphere();
+    this._applyEnvironmentState();
+    this._bindEvents();
+  }
+
+  _setupAtmosphere() {
+    // Smooth gradient shader skybox (Zenith -> Horizon -> Nadir + Aurora + Sun/Moon Halo)
+    this.skyUniforms = {
+      uSkyTop: { value: this._envCurrent.skyTop.clone() },
+      uSkyHorizon: { value: this._envCurrent.skyHorizon.clone() },
+      uSkyBottom: { value: this._envCurrent.skyBottom.clone() },
+      uAuroraColor: { value: this._envCurrent.auroraColor.clone() },
+      uAuroraStrength: { value: this._envCurrent.auroraStrength },
+      uSunColor: { value: this._envCurrent.sunColor.clone() },
+      uSunStrength: { value: this._envCurrent.sunStrength },
+      uSunDir: { value: new THREE.Vector3(-18, 18, -52).normalize() },
+      uTime: { value: 0 }
+    };
+
+    const skyMat = new THREE.ShaderMaterial({
+      uniforms: this.skyUniforms,
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      vertexShader: `
+        varying vec3 vLocalDir;
+        void main() {
+          vLocalDir = normalize(position);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uSkyTop;
+        uniform vec3 uSkyHorizon;
+        uniform vec3 uSkyBottom;
+        uniform vec3 uAuroraColor;
+        uniform float uAuroraStrength;
+        uniform vec3 uSunColor;
+        uniform float uSunStrength;
+        uniform vec3 uSunDir;
+        uniform float uTime;
+        varying vec3 vLocalDir;
+
+        void main() {
+          vec3 dir = normalize(vLocalDir);
+          float h = dir.y;
+          vec3 col;
+          if (h >= 0.0) {
+            float t = pow(clamp(h, 0.0, 1.0), 0.56);
+            col = mix(uSkyHorizon, uSkyTop, t);
+          } else {
+            float b = pow(clamp(-h * 2.2, 0.0, 1.0), 0.72);
+            col = mix(uSkyHorizon, uSkyBottom, b);
+          }
+
+          if (uAuroraStrength > 0.01 && h > 0.02 && h < 0.74) {
+            float band = sin(h * 11.0 - 0.8) * 0.5 + 0.5;
+            float wave = sin(dir.x * 5.0 + dir.z * 3.0 + uTime * 0.65) * 0.5
+                       + sin(dir.z * 7.0 - dir.x * 4.0 - uTime * 0.45) * 0.5;
+            float mask = smoothstep(0.02, 0.22, h) * smoothstep(0.74, 0.28, h);
+            float intensity = max(0.0, wave * 0.5 + 0.5) * band * mask * uAuroraStrength;
+            col += uAuroraColor * intensity * 0.5;
+          }
+
+          if (uSunStrength > 0.01) {
+            float sunAmt = max(dot(dir, normalize(uSunDir)), 0.0);
+            col += uSunColor * pow(sunAmt, 6.0) * 0.3 * uSunStrength;
+            col += uSunColor * pow(sunAmt, 36.0) * 0.5 * uSunStrength;
+          }
+
+          gl_FragColor = vec4(col, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }
+      `
+    });
+    this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(180, 32, 20), skyMat);
+    this.skyDome.renderOrder = -10;
+    this.scene.add(this.skyDome);
+
+    // Soft multi-zone atmospheric light rig
+    this.hemiLight = new THREE.HemisphereLight(DEFAULT_ENV.hemiSky, DEFAULT_ENV.hemiGround, DEFAULT_ENV.hemiIntensity);
+    this.scene.add(this.hemiLight);
+
+    this.dirLight = new THREE.DirectionalLight(DEFAULT_ENV.dirColor, DEFAULT_ENV.dirIntensity);
+    this.dirLight.position.set(10, 18, 12);
+    this.dirLight.castShadow = true;
+    this.dirLight.shadow.mapSize.set(1024, 1024);
+    this.dirLight.shadow.camera.near = 2;
+    this.dirLight.shadow.camera.far = 55;
+    const d = 16;
+    this.dirLight.shadow.camera.left = -d;
+    this.dirLight.shadow.camera.right = d;
+    this.dirLight.shadow.camera.top = d;
+    this.dirLight.shadow.camera.bottom = -d;
+    this.dirLight.shadow.bias = -0.0008;
+    this.scene.add(this.dirLight);
+
+    // Rim fill for crisp silhouette pop
+    this.rimLight = new THREE.DirectionalLight(DEFAULT_ENV.rimColor, DEFAULT_ENV.rimIntensity);
+    this.rimLight.position.set(-10, 8, -12);
+    this.scene.add(this.rimLight);
+
+    // Celestial moon / sun orb that tracks skybox smoothly across islands
+    const moonGroup = new THREE.Group();
+    const moonGeo = new THREE.SphereGeometry(3.4, 24, 24);
+    this.moonMat = new THREE.MeshBasicMaterial({ color: DEFAULT_ENV.moonColor, fog: false });
+    const moonMesh = new THREE.Mesh(moonGeo, this.moonMat);
+    moonGroup.add(moonMesh);
+
+    const haloGeo = new THREE.SphereGeometry(4.6, 24, 24);
+    this.moonHaloMat = new THREE.MeshBasicMaterial({
+      color: DEFAULT_ENV.sunColor,
+      transparent: true,
+      opacity: 0.2,
+      fog: false
+    });
+    moonGroup.add(new THREE.Mesh(haloGeo, this.moonHaloMat));
+    moonGroup.position.set(-18, 18, -52);
+    this.scene.add(moonGroup);
+    this.moonGroup = moonGroup;
+
+    // Twinkling starfield centered dynamically around viewer
+    const starCount = 260;
+    const positions = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      const r = 46 + Math.random() * 34;
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.random() * Math.PI * 0.46;
+      positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      positions[i * 3 + 1] = 8 + r * Math.cos(phi);
+      positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    this.starMat = new THREE.PointsMaterial({
+      color: 0xfef9c3,
+      size: 0.44,
+      transparent: true,
+      opacity: DEFAULT_ENV.starOpacity,
+      fog: false
+    });
+    this.stars = new THREE.Points(starGeo, this.starMat);
+    this.scene.add(this.stars);
+
+    // Foreground/active weather veil (follows focus when standing on an island or inside a minigame)
+    this.activeWeather = new WeatherEmitter({
+      type: 'snow',
+      count: 220,
+      radius: 17,
+      opacityScale: 0
+    });
+    this.scene.add(this.activeWeather.points);
+  }
+
+  _applyEnvironmentState() {
+    const cur = this._envCurrent;
+    this.scene.background.copy(cur.skyTop);
+    this.scene.fog.color.copy(cur.fogColor);
+    this.scene.fog.density = cur.fogDensity;
+
+    this.skyUniforms.uSkyTop.value.copy(cur.skyTop);
+    this.skyUniforms.uSkyHorizon.value.copy(cur.skyHorizon);
+    this.skyUniforms.uSkyBottom.value.copy(cur.skyBottom);
+    this.skyUniforms.uAuroraColor.value.copy(cur.auroraColor);
+    this.skyUniforms.uAuroraStrength.value = cur.auroraStrength;
+    this.skyUniforms.uSunColor.value.copy(cur.sunColor);
+    this.skyUniforms.uSunStrength.value = cur.sunStrength;
+
+    this.hemiLight.color.copy(cur.hemiSky);
+    this.hemiLight.groundColor.copy(cur.hemiGround);
+    this.hemiLight.intensity = cur.hemiIntensity;
+    this.dirLight.color.copy(cur.dirColor);
+    this.dirLight.intensity = cur.dirIntensity;
+    this.rimLight.color.copy(cur.rimColor);
+    this.rimLight.intensity = cur.rimIntensity;
+
+    this.moonMat.color.copy(cur.moonColor);
+    this.moonHaloMat.color.copy(cur.sunColor);
+    this.moonHaloMat.opacity = 0.15 + cur.sunStrength * 0.14;
+    this.starMat.opacity = cur.starOpacity;
+    this.stars.visible = cur.starOpacity > 0.02;
+    this.renderer.toneMappingExposure = cur.exposure;
+  }
+
+  setEnvironmentTheme(theme = {}, { immediate = false } = {}) {
+    const t = this._envTarget;
+    const skyTopHex = theme.skyTop ?? DEFAULT_ENV.skyTop;
+    const fogHex = theme.fogColor ?? theme.skyHorizon ?? skyTopHex;
+    const horizonHex = theme.skyHorizon ?? fogHex;
+    const bottomHex = theme.skyBottom ?? fogHex;
+
+    t.skyTop.setHex(skyTopHex);
+    t.skyHorizon.setHex(horizonHex);
+    t.skyBottom.setHex(bottomHex);
+    t.fogColor.setHex(fogHex);
+    t.seaColor.setHex(theme.seaColor ?? DEFAULT_ENV.seaColor);
+    t.seaEmissive.setHex(theme.seaEmissive ?? DEFAULT_ENV.seaEmissive);
+    t.fogDensity = theme.fogDensity ?? DEFAULT_ENV.fogDensity;
+    t.moonColor.setHex(theme.moonColor ?? DEFAULT_ENV.moonColor);
+    t.sunColor.setHex(theme.sunColor ?? theme.moonColor ?? DEFAULT_ENV.sunColor);
+    t.sunStrength = theme.sunStrength ?? DEFAULT_ENV.sunStrength;
+    t.auroraColor.setHex(theme.auroraColor ?? DEFAULT_ENV.auroraColor);
+    t.auroraStrength = theme.auroraStrength ?? DEFAULT_ENV.auroraStrength;
+    t.starOpacity = theme.starOpacity ?? DEFAULT_ENV.starOpacity;
+    t.hemiSky.setHex(theme.hemiSky ?? DEFAULT_ENV.hemiSky);
+    t.hemiGround.setHex(theme.hemiGround ?? DEFAULT_ENV.hemiGround);
+    t.hemiIntensity = theme.hemiIntensity ?? DEFAULT_ENV.hemiIntensity;
+    t.dirColor.setHex(theme.dirColor ?? DEFAULT_ENV.dirColor);
+    t.dirIntensity = theme.dirIntensity ?? DEFAULT_ENV.dirIntensity;
+    t.rimColor.setHex(theme.rimColor ?? DEFAULT_ENV.rimColor);
+    t.rimIntensity = theme.rimIntensity ?? DEFAULT_ENV.rimIntensity;
+    t.exposure = theme.exposure ?? DEFAULT_ENV.exposure;
+
+    if (immediate) {
+      const cur = this._envCurrent;
+      cur.skyTop.copy(t.skyTop);
+      cur.skyHorizon.copy(t.skyHorizon);
+      cur.skyBottom.copy(t.skyBottom);
+      cur.fogColor.copy(t.fogColor);
+      cur.seaColor.copy(t.seaColor);
+      cur.seaEmissive.copy(t.seaEmissive);
+      cur.fogDensity = t.fogDensity;
+      cur.moonColor.copy(t.moonColor);
+      cur.sunColor.copy(t.sunColor);
+      cur.sunStrength = t.sunStrength;
+      cur.auroraColor.copy(t.auroraColor);
+      cur.auroraStrength = t.auroraStrength;
+      cur.starOpacity = t.starOpacity;
+      cur.hemiSky.copy(t.hemiSky);
+      cur.hemiGround.copy(t.hemiGround);
+      cur.hemiIntensity = t.hemiIntensity;
+      cur.dirColor.copy(t.dirColor);
+      cur.dirIntensity = t.dirIntensity;
+      cur.rimColor.copy(t.rimColor);
+      cur.rimIntensity = t.rimIntensity;
+      cur.exposure = t.exposure;
+      this._applyEnvironmentState();
+    }
+  }
+
+  setWeather(type = 'none', intensity = 1, { immediate = false } = {}) {
+    if (!type || type === 'none' || intensity <= 0.01) {
+      this._weatherTargetOpacity = 0;
+      if (immediate) {
+        this._weatherCurrentOpacity = 0;
+        this.activeWeather.setOpacityScale(0);
+      }
+      return;
+    }
+    if (this._weatherTargetType !== type) {
+      this._weatherTargetType = type;
+      this.activeWeather.setType(type);
+    }
+    this._weatherTargetOpacity = THREE.MathUtils.clamp(intensity, 0, 1);
+    if (immediate) {
+      this._weatherCurrentOpacity = this._weatherTargetOpacity;
+      this.activeWeather.setOpacityScale(this._weatherCurrentOpacity);
+    }
+  }
+
+  getEnvironmentSnapshot() {
+    const cur = this._envCurrent;
+    return {
+      skyTop: `#${cur.skyTop.getHexString()}`,
+      skyHorizon: `#${cur.skyHorizon.getHexString()}`,
+      fogColor: `#${cur.fogColor.getHexString()}`,
+      auroraStrength: Number(cur.auroraStrength.toFixed(2)),
+      sunStrength: Number(cur.sunStrength.toFixed(2)),
+      starOpacity: Number(cur.starOpacity.toFixed(2)),
+      weatherType: this._weatherTargetType,
+      weatherOpacity: Number(this._weatherCurrentOpacity.toFixed(2))
+    };
+  }
+
+  setCameraView(position, lookAt, immediate = false) {
+    this._camTargetPos.copy(position);
+    this._camTargetLook.copy(lookAt);
+    if (immediate) {
+      this.camera.position.copy(position);
+      this._camCurrentLook.copy(lookAt);
+      this.camera.lookAt(lookAt);
+    }
+  }
+
+  _bindEvents() {
+    this._onResize = () => {
+      const w = this.container.clientWidth || window.innerWidth;
+      const h = this.container.clientHeight || window.innerHeight;
+      this._viewWidth = w;
+      this._viewHeight = h;
+      this.camera.aspect = w / h;
+      this.camera.updateProjectionMatrix();
+      this.renderer.setSize(w, h);
+    };
+    window.addEventListener('resize', this._onResize);
+
+    window.addEventListener('keydown', (ev) => {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(ev.code)) {
+        ev.preventDefault();
+      }
+      const firstPress = !this.keysDown.has(ev.code);
+      this.keysDown.add(ev.code);
+      if (firstPress) {
+        for (const fn of this._keyDownHooks) {
+          fn(ev.code, ev);
+        }
+      }
+    });
+
+    window.addEventListener('keyup', (ev) => {
+      this.keysDown.delete(ev.code);
+    });
+
+    window.addEventListener('blur', () => {
+      this.keysDown.clear();
+    });
+
+    const dom = this.renderer.domElement;
+    this._updatePointer = (ev) => {
+      const rect = dom.getBoundingClientRect();
+      this.pointer.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+      this.pointer.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+    };
+
+    dom.addEventListener('pointermove', (ev) => {
+      this._updatePointer(ev);
+      this._handleHover();
+    });
+
+    dom.addEventListener('pointerdown', (ev) => {
+      this._updatePointer(ev);
+      this._handleClick();
+    });
+  }
+
+  registerInteractive(object3d, { onClick, onHover = null, hoverScale = 1.08, cursor = 'pointer' } = {}) {
+    const entry = {
+      object3d,
+      baseScale: object3d.scale.clone(),
+      onClick,
+      onHover,
+      hoverScale,
+      cursor
+    };
+    this.interactives.push(entry);
+    return entry;
+  }
+
+  unregisterInteractive(entry) {
+    if (!entry) return;
+    if (this.hoveredEntry === entry) {
+      this.hoveredEntry = null;
+      this.renderer.domElement.style.cursor = 'default';
+    }
+    const idx = this.interactives.indexOf(entry);
+    if (idx !== -1) this.interactives.splice(idx, 1);
+  }
+
+  _raycastInteractives() {
+    if (!this.interactives.length) return null;
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const roots = this.interactives.map((e) => e.object3d);
+    const hits = this.raycaster.intersectObjects(roots, true);
+    if (!hits.length) return null;
+
+    for (const hit of hits) {
+      let cur = hit.object;
+      while (cur) {
+        const found = this.interactives.find((e) => e.object3d === cur);
+        if (found) return { entry: found, hit };
+        cur = cur.parent;
+      }
+    }
+    return null;
+  }
+
+  _handleHover() {
+    const res = this._raycastInteractives();
+    const next = res ? res.entry : null;
+    if (this.hoveredEntry && this.hoveredEntry !== next) {
+      this.hoveredEntry.object3d.scale.copy(this.hoveredEntry.baseScale);
+    }
+    this.hoveredEntry = next;
+    if (next) {
+      this.renderer.domElement.style.cursor = next.cursor || 'pointer';
+      next.object3d.scale.copy(next.baseScale).multiplyScalar(next.hoverScale);
+      if (next.onHover) next.onHover(res.hit);
+    } else {
+      this.renderer.domElement.style.cursor = 'default';
+    }
+  }
+
+  _handleClick() {
+    const res = this._raycastInteractives();
+    if (res && res.entry.onClick) {
+      res.entry.onClick(res.hit);
+    }
+  }
+
+  tween({ duration = 0.5, onUpdate, onComplete = null }) {
+    const item = { age: 0, duration: Math.max(0.01, duration), onUpdate, onComplete };
+    this.tweens.push(item);
+    return item;
+  }
+
+  clearTweens() {
+    this.tweens = [];
+  }
+
+  setSplitScreen(leftCamera, rightCamera) {
+    this.splitScreen = { leftCamera, rightCamera };
+  }
+
+  clearSplitScreen() {
+    this.splitScreen = null;
+    this.renderer.setScissorTest(false);
+    this.renderer.setViewport(0, 0, this._viewWidth, this._viewHeight);
+  }
+
+  isKeyDown(code) {
+    return this.keysDown.has(code);
+  }
+
+  onKeyDown(fn) {
+    this._keyDownHooks.add(fn);
+    return () => this._keyDownHooks.delete(fn);
+  }
+
+  onUpdate(fn) {
+    this.updateHooks.add(fn);
+    return () => this.updateHooks.delete(fn);
+  }
+
+  start() {
+    if (this._rafId !== null) return;
+    const tick = () => {
+      this._rafId = window.requestAnimationFrame(tick);
+      const rawDt = this.clock.getDelta();
+      const dt = Math.min(rawDt, 0.05);
+      const blendDt = Math.min(rawDt, 0.25);
+      this.elapsed += dt;
+
+      // Smooth camera transition
+      const lerpAlpha = 1 - Math.exp(-5.5 * dt);
+      this.camera.position.lerp(this._camTargetPos, lerpAlpha);
+      this._camCurrentLook.lerp(this._camTargetLook, lerpAlpha);
+      this.camera.lookAt(this._camCurrentLook);
+
+      // Smoothly blend skybox, sea tint, aurora, fog, and atmospheric lighting
+      const envAlpha = 1 - Math.exp(-3.6 * blendDt);
+      const cur = this._envCurrent;
+      const tgt = this._envTarget;
+      cur.skyTop.lerp(tgt.skyTop, envAlpha);
+      cur.skyHorizon.lerp(tgt.skyHorizon, envAlpha);
+      cur.skyBottom.lerp(tgt.skyBottom, envAlpha);
+      cur.fogColor.lerp(tgt.fogColor, envAlpha);
+      cur.seaColor.lerp(tgt.seaColor, envAlpha);
+      cur.seaEmissive.lerp(tgt.seaEmissive, envAlpha);
+      cur.moonColor.lerp(tgt.moonColor, envAlpha);
+      cur.sunColor.lerp(tgt.sunColor, envAlpha);
+      cur.auroraColor.lerp(tgt.auroraColor, envAlpha);
+      cur.hemiSky.lerp(tgt.hemiSky, envAlpha);
+      cur.hemiGround.lerp(tgt.hemiGround, envAlpha);
+      cur.dirColor.lerp(tgt.dirColor, envAlpha);
+      cur.rimColor.lerp(tgt.rimColor, envAlpha);
+
+      cur.fogDensity = THREE.MathUtils.lerp(cur.fogDensity, tgt.fogDensity, envAlpha);
+      cur.sunStrength = THREE.MathUtils.lerp(cur.sunStrength, tgt.sunStrength, envAlpha);
+      cur.auroraStrength = THREE.MathUtils.lerp(cur.auroraStrength, tgt.auroraStrength, envAlpha);
+      cur.starOpacity = THREE.MathUtils.lerp(cur.starOpacity, tgt.starOpacity, envAlpha);
+      cur.hemiIntensity = THREE.MathUtils.lerp(cur.hemiIntensity, tgt.hemiIntensity, envAlpha);
+      cur.dirIntensity = THREE.MathUtils.lerp(cur.dirIntensity, tgt.dirIntensity, envAlpha);
+      cur.rimIntensity = THREE.MathUtils.lerp(cur.rimIntensity, tgt.rimIntensity, envAlpha);
+      cur.exposure = THREE.MathUtils.lerp(cur.exposure, tgt.exposure, envAlpha);
+      this.skyUniforms.uTime.value = this.elapsed;
+      this._applyEnvironmentState();
+
+      // Anchor skybox, moon, and stars relative to viewer so every island sees the sky cleanly
+      const skyX = this.splitScreen ? 0 : this.camera.position.x;
+      const skyZ = this.splitScreen ? 0 : this.camera.position.z;
+      this.skyDome.position.set(skyX, 0, skyZ);
+      this.stars.position.set(skyX, 0, skyZ);
+      this.stars.rotation.y += dt * 0.01;
+      this.moonGroup.position.set(skyX - 18, 18 + Math.sin(this.elapsed * 0.5) * 0.25, skyZ - 52);
+
+      // Update foreground/camera atmospheric weather veil
+      const wxAlpha = 1 - Math.exp(-3.8 * blendDt);
+      this._weatherCurrentOpacity = THREE.MathUtils.lerp(
+        this._weatherCurrentOpacity,
+        this._weatherTargetOpacity,
+        wxAlpha
+      );
+      const wxCenter = this.splitScreen ? { x: 0, z: 0 } : this._camCurrentLook;
+      this.activeWeather.setCenter(wxCenter.x, wxCenter.z);
+      this.activeWeather.setOpacityScale(this._weatherCurrentOpacity);
+      this.activeWeather.update(dt, this.elapsed);
+
+      // Active tweens
+      for (let i = this.tweens.length - 1; i >= 0; i--) {
+        const tw = this.tweens[i];
+        tw.age += dt;
+        const t = Math.min(1, tw.age / tw.duration);
+        tw.onUpdate(t);
+        if (t >= 1) {
+          this.tweens.splice(i, 1);
+          if (tw.onComplete) tw.onComplete();
+        }
+      }
+
+      for (const hook of this.updateHooks) {
+        hook(dt, this.elapsed);
+      }
+
+      if (this.splitScreen) {
+        const w = this._viewWidth;
+        const h = this._viewHeight;
+        const leftW = Math.floor(w / 2);
+        const rightW = w - leftW;
+        const { leftCamera, rightCamera } = this.splitScreen;
+
+        this.renderer.setScissorTest(true);
+
+        leftCamera.aspect = Math.max(0.1, leftW / Math.max(1, h));
+        leftCamera.updateProjectionMatrix();
+        this.renderer.setViewport(0, 0, leftW, h);
+        this.renderer.setScissor(0, 0, leftW, h);
+        this.renderer.render(this.scene, leftCamera);
+
+        rightCamera.aspect = Math.max(0.1, rightW / Math.max(1, h));
+        rightCamera.updateProjectionMatrix();
+        this.renderer.setViewport(leftW, 0, rightW, h);
+        this.renderer.setScissor(leftW, 0, rightW, h);
+        this.renderer.render(this.scene, rightCamera);
+      } else {
+        this.renderer.setScissorTest(false);
+        this.renderer.setViewport(0, 0, this._viewWidth, this._viewHeight);
+        this.renderer.render(this.scene, this.camera);
+      }
+    };
+    tick();
+  }
+}

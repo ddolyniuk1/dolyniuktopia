@@ -1,0 +1,71 @@
+# Dolyniuktopia 👻🚓🌀🎄
+
+A modular **Three.js 3D educational game arcade** teaching **Math, Counting, and Reading** across **29 minigames**, themed around **Curious George, Numberblocks & Alphablocks, Halloween, Skeletons, Goosebumps, Police, Avatar / Korra (Metalbenders), and Christmas / Winter**.
+
+Includes **4 difficulty levels** (`Lv 1 Easy`, `Lv 2 Smart` [default], `Lv 3 Master`, `Lv 4 Genius`) and **2-Player 3D Split-Screen** games controlled simultaneously with **WASD** (Player 1) and **Arrow Keys** (Player 2)!
+
+## How to Play
+
+```bash
+cd /home/admin/spooky-bend-academy
+./play.sh
+```
+
+Or manually:
+
+```bash
+python3 -m http.server 8080
+```
+
+Then open `http://localhost:8080` (or deep-link straight into any minigame, e.g. `http://localhost:8080/?game=split-math-race`).
+
+---
+
+## Included Minigames (29)
+
+### Curious George Practical Math & Problem Solving
+- **Banana Fair Share** (`george-banana-share`) — Visual fair sharing & early division (`8 ÷ 4`).
+- **George Banana Market** (`george-banana-shop`) — Counting coins (1¢, 5¢, 10¢) and making change.
+- **George's Clock Time** (`george-clock-time`) — Reading analog clocks (`:00`, `:30`, `:15`, `:45`, and 1 hour later).
+- **George Practical Puzzles** (`george-jungle-puzzles`) — Banana measurement, basket capacity, and everyday problem solving.
+
+### Numberblocks & Alphablocks
+- **Numberblocks Count** (`numberblocks-counting`) — Cube-stack counting 1–20 & Numberling matching.
+- **Numberblocks Add!** (`numberblocks-addition`) — Visual floating Numberblock addition up to 20.
+- **Numberblocks Patterns** (`numberblocks-patterns`) — Step Squad, Even/Odd, Skip-Counting, and Square patterns.
+- **Alphablocks Spell** (`alphablocks-spell`) — Phonics holding-hands spelling.
+- **Alphablocks Reading Mix** (`alphablocks-reading`) — Word-family & digraph (`SH`, `ST`, `CH`) onset swapping.
+
+### 2-Player Split-Screen (WASD + Arrow Keys)
+- **Split-Screen Math Chase** (`split-math-race`) — Steer cruisers with `WASD` vs `Arrow Keys` through the right addition/subtraction/multiplication highway gate.
+- **Split-Screen Count Arena** (`split-count-collect`) — Roam side-by-side 3D arenas with `WASD` vs `Arrow Keys` to collect exact counts (up to 18) or additive number blocks, then enter the green portal.
+
+### Math, Counting, Patterns & Geometry
+- **Skip-Count Bridge** (`skip-count-bridge`) — Number-line missing stones, backwards counting, and skip-counting by 2s, 3s, 4s, 5s, and 10s.
+- **Monster Equation Lab** (`monster-equation-lab`) — Missing addends (`8 + ? = 15`), comparison symbols (`<`, `>`, `=`), and visual multiplication (`3 × 4`).
+- **Hot Cocoa Count 20** (`hot-cocoa-count-20`) — Count marshmallows up to 25 using ten-frame rows.
+- **Gingerbread Shapes** (`gingerbread-geometry`) — 2D shapes and 3D geometry solids (`Cube`, `Sphere`, `Cone`, `Cylinder`, `Pyramid`).
+- **Christmas Color Lights** (`christmas-color-lights`) — Color recognition and primary/secondary color mixing.
+- **Gingerbread Patterns** (`gingerbread-patterns`) — ABAB, AABB, AAB, and ABC pattern sequencing.
+- **Skeleton Count** (`skeleton-count`) — Counting glowing pumpkins up to 24 with dancing xylophone skeletons.
+- **Metalbender Vault** (`metalbender-vault`) — Addition up to 44 to unlock the Republic City Metalbending Police Vault.
+- **My Cabbages!** (`cabbage-subtraction`) — Visual subtraction up to 20 with cabbage-snatching ghosts.
+- **Haunted Balance Scale** (`haunted-balance`) — Comparing quantities (`MORE` / `FEWER`).
+
+### Reading, Phonics Rules, Sentences & Spelling
+- **Story Sentence Builder** (`sentence-builder-train`) — Unscramble sentence trains & independent reading comprehension.
+- **Word Forge & Blends** (`compound-blends-forge`) — Compound words (`SNOWMAN`, `CUPCAKE`, `RAINBOW`) & consonant blends (`ST`, `TR`, `FR`, `BL`, `SP`).
+- **Snowman Snowball Fight** (`snowman-hangman`) — Hangman-style winter word snowball battle.
+- **Magic-E & Sound Rules** (`magic-e-phonics`) — Silent Magic E (`CAP → CAPE`, `KIT → KITE`) & English digraphs/vowel teams (`SH`, `CH`, `TH`, `OO`, `EE`, `AR`, `CK`).
+- **Police Phonics Patrol** (`police-phonics-patrol`) — Letter recognition & beginning sounds.
+- **Goosebumps Slime Words** (`goosebumps-slime-words`) — Multi-letter phonics spelling into a bubbling cauldron.
+- **Elements Rhyme Dojo** (`element-rhyme-dojo`) — Rhyming word families bent into the Spirit Portal.
+- **Space-Rock Letters** (`meteor-letter-hunt`) — Uppercase ↔ lowercase matching with Toph's meteorites.
+
+---
+
+## How to Keep Adding Minigames Forever
+
+1. Copy [`src/games/_template.js`](./src/games/_template.js) to `src/games/MyNewGame.js`.
+2. Update `static meta` and implement `onSetup` / `onRoundStart` (plus optional `onKeyDown` / `isKeyDown` / `engine.setSplitScreen(...)`).
+3. Import and add your class to `BUILTIN_GAMES` in [`src/games/index.js`](./src/games/index.js).

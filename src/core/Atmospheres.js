@@ -1,0 +1,620 @@
+import * as THREE from 'three';
+
+/**
+ * Per-island atmosphere & weather definitions for Dolyniuktopia:
+ * - Gradient skybox colors (zenith, horizon, nadir)
+ * - Fog, lighting, sun/moon glow, aurora ribbons, star visibility
+ * - Signature weather preset (snow, spooky wisps, rain, four elements, sparkles, jungle, stardust)
+ */
+export const ISLAND_ATMOSPHERES = {
+  center: {
+    id: 'center',
+    label: 'Dolyniuktopia Plaza',
+    weather: 'stardust',
+    skyTop: 0x161233,
+    skyHorizon: 0x2e236c,
+    skyBottom: 0x0f0c26,
+    fogColor: 0x251d59,
+    fogDensity: 0.0125,
+    seaColor: 0x0f172a,
+    seaEmissive: 0x1e1b4b,
+    moonColor: 0xfef08a,
+    sunColor: 0xfde047,
+    sunStrength: 0.28,
+    auroraColor: 0x818cf8,
+    auroraStrength: 0.16,
+    starOpacity: 0.85,
+    hemiSky: 0x93c5fd,
+    hemiGround: 0x312e81,
+    hemiIntensity: 0.98,
+    dirColor: 0xfffbeb,
+    dirIntensity: 1.55,
+    rimColor: 0xa78bfa,
+    rimIntensity: 0.55,
+    exposure: 1.12
+  },
+  christmas: {
+    id: 'christmas',
+    label: 'Winter Snow & Aurora',
+    weather: 'snow',
+    skyTop: 0x0c2954,
+    skyHorizon: 0x5ca6d6,
+    skyBottom: 0x286294,
+    fogColor: 0x3b7fb5,
+    fogDensity: 0.015,
+    seaColor: 0x245e91,
+    seaEmissive: 0x1d4e78,
+    moonColor: 0xf0f9ff,
+    sunColor: 0xbae6fd,
+    sunStrength: 0.55,
+    auroraColor: 0x5eead4,
+    auroraStrength: 1.0,
+    starOpacity: 0.72,
+    hemiSky: 0xe0f2fe,
+    hemiGround: 0x38bdf8,
+    hemiIntensity: 1.18,
+    dirColor: 0xf8fafc,
+    dirIntensity: 1.68,
+    rimColor: 0x7dd3fc,
+    rimIntensity: 0.76,
+    exposure: 1.16
+  },
+  spooky: {
+    id: 'spooky',
+    label: 'Haunted Emerald Mist',
+    weather: 'spooky',
+    skyTop: 0x0e061f,
+    skyHorizon: 0x21473b,
+    skyBottom: 0x0c151b,
+    fogColor: 0x193832,
+    fogDensity: 0.0185,
+    seaColor: 0x091916,
+    seaEmissive: 0x123b2c,
+    moonColor: 0xbef264,
+    sunColor: 0x4ade80,
+    sunStrength: 0.58,
+    auroraColor: 0x4ade80,
+    auroraStrength: 0.38,
+    starOpacity: 0.92,
+    hemiSky: 0x86efac,
+    hemiGround: 0x2e1065,
+    hemiIntensity: 0.9,
+    dirColor: 0xd9f99d,
+    dirIntensity: 1.38,
+    rimColor: 0xc084fc,
+    rimIntensity: 0.78,
+    exposure: 1.1
+  },
+  police: {
+    id: 'police',
+    label: 'Midnight Cruiser Rain',
+    weather: 'rain',
+    skyTop: 0x061026,
+    skyHorizon: 0x1d4085,
+    skyBottom: 0x0b1630,
+    fogColor: 0x153166,
+    fogDensity: 0.0155,
+    seaColor: 0x08132b,
+    seaEmissive: 0x172e66,
+    moonColor: 0xcbd5e1,
+    sunColor: 0x60a5fa,
+    sunStrength: 0.3,
+    auroraColor: 0x38bdf8,
+    auroraStrength: 0.22,
+    starOpacity: 0.42,
+    hemiSky: 0x93c5fd,
+    hemiGround: 0x1e293b,
+    hemiIntensity: 0.96,
+    dirColor: 0xe0f2fe,
+    dirIntensity: 1.5,
+    rimColor: 0x38bdf8,
+    rimIntensity: 0.76,
+    exposure: 1.12
+  },
+  avatar: {
+    id: 'avatar',
+    label: 'Four Elements Spirit Sky',
+    weather: 'elements',
+    skyTop: 0x092438,
+    skyHorizon: 0x1d6a6b,
+    skyBottom: 0x0b2538,
+    fogColor: 0x165258,
+    fogDensity: 0.014,
+    seaColor: 0x0a3240,
+    seaEmissive: 0x0f5e63,
+    moonColor: 0x99f6e4,
+    sunColor: 0x2dd4bf,
+    sunStrength: 0.52,
+    auroraColor: 0x2dd4bf,
+    auroraStrength: 0.85,
+    starOpacity: 0.72,
+    hemiSky: 0x5eead4,
+    hemiGround: 0x134e4a,
+    hemiIntensity: 1.06,
+    dirColor: 0xfef3c7,
+    dirIntensity: 1.56,
+    rimColor: 0x34d399,
+    rimIntensity: 0.75,
+    exposure: 1.13
+  },
+  blocks: {
+    id: 'blocks',
+    label: 'Sunny Numberblocks Sky',
+    weather: 'sparkles',
+    skyTop: 0x1d4ed8,
+    skyHorizon: 0x7dd3fc,
+    skyBottom: 0x2563eb,
+    fogColor: 0x4b93f5,
+    fogDensity: 0.01,
+    seaColor: 0x1855b8,
+    seaEmissive: 0x2563eb,
+    moonColor: 0xfde047,
+    sunColor: 0xfef08a,
+    sunStrength: 1.0,
+    auroraColor: 0x93c5fd,
+    auroraStrength: 0.0,
+    starOpacity: 0.06,
+    hemiSky: 0xe0f2fe,
+    hemiGround: 0x1d4ed8,
+    hemiIntensity: 1.24,
+    dirColor: 0xfffbeb,
+    dirIntensity: 1.76,
+    rimColor: 0xfbbf24,
+    rimIntensity: 0.52,
+    exposure: 1.15
+  },
+  george: {
+    id: 'george',
+    label: 'Tropical Banana Breeze',
+    weather: 'jungle',
+    skyTop: 0x0d6b7d,
+    skyHorizon: 0x389c6c,
+    skyBottom: 0x14532d,
+    fogColor: 0x237552,
+    fogDensity: 0.0125,
+    seaColor: 0x0c544f,
+    seaEmissive: 0x126658,
+    moonColor: 0xfde047,
+    sunColor: 0xfacc15,
+    sunStrength: 0.95,
+    auroraColor: 0xa3e635,
+    auroraStrength: 0.22,
+    starOpacity: 0.12,
+    hemiSky: 0xd9f99d,
+    hemiGround: 0x14532d,
+    hemiIntensity: 1.18,
+    dirColor: 0xfef9c3,
+    dirIntensity: 1.72,
+    rimColor: 0xfacc15,
+    rimIntensity: 0.62,
+    exposure: 1.15
+  }
+};
+
+export function inferAtmosphereId(themes = []) {
+  if (themes.includes('christmas') || themes.includes('gingerbread') || themes.includes('hot-chocolate')) {
+    return 'christmas';
+  }
+  if (themes.includes('george') || themes.includes('bananas')) return 'george';
+  if (themes.includes('blocks') || themes.includes('numberblocks') || themes.includes('alphablocks')) {
+    return 'blocks';
+  }
+  if (themes.includes('avatar') || themes.includes('metalbenders')) return 'avatar';
+  if (themes.includes('police')) return 'police';
+  if (themes.includes('halloween') || themes.includes('skeletons') || themes.includes('goosebumps')) {
+    return 'spooky';
+  }
+  return 'center';
+}
+
+const _colorFields = [
+  'skyTop',
+  'skyHorizon',
+  'skyBottom',
+  'fogColor',
+  'seaColor',
+  'seaEmissive',
+  'moonColor',
+  'sunColor',
+  'auroraColor',
+  'hemiSky',
+  'hemiGround',
+  'dirColor',
+  'rimColor'
+];
+
+const _scalarFields = [
+  'fogDensity',
+  'sunStrength',
+  'auroraStrength',
+  'starOpacity',
+  'hemiIntensity',
+  'dirIntensity',
+  'rimIntensity',
+  'exposure'
+];
+
+const _tmpColor = new THREE.Color();
+
+/**
+ * Blend multiple island atmospheres smoothly by weight.
+ * @param {Array<{id: string, weight: number}>} weights
+ */
+export function blendAtmospheres(weights) {
+  let total = 0;
+  for (const item of weights) {
+    if (ISLAND_ATMOSPHERES[item.id] && item.weight > 0) total += item.weight;
+  }
+  if (total <= 0) return { ...ISLAND_ATMOSPHERES.center };
+
+  const accColors = {};
+  for (const k of _colorFields) accColors[k] = { r: 0, g: 0, b: 0 };
+  const accScalars = {};
+  for (const k of _scalarFields) accScalars[k] = 0;
+
+  let topId = 'center';
+  let bestWeight = -1;
+
+  for (const item of weights) {
+    const def = ISLAND_ATMOSPHERES[item.id];
+    if (!def || item.weight <= 0) continue;
+    const w = item.weight / total;
+    if (w > bestWeight) {
+      bestWeight = w;
+      topId = def.id;
+    }
+    for (const k of _colorFields) {
+      _tmpColor.setHex(def[k]);
+      accColors[k].r += _tmpColor.r * w;
+      accColors[k].g += _tmpColor.g * w;
+      accColors[k].b += _tmpColor.b * w;
+    }
+    for (const k of _scalarFields) {
+      accScalars[k] += def[k] * w;
+    }
+  }
+
+  const out = { id: topId, weather: ISLAND_ATMOSPHERES[topId].weather };
+  for (const k of _colorFields) {
+    _tmpColor.setRGB(accColors[k].r, accColors[k].g, accColors[k].b);
+    out[k] = _tmpColor.getHex();
+  }
+  for (const k of _scalarFields) {
+    out[k] = accScalars[k];
+  }
+  return out;
+}
+
+const WEATHER_SPECS = {
+  snow: {
+    sprite: 'snow',
+    colors: [0xffffff, 0xe0f2fe, 0xbae6fd],
+    size: 0.42,
+    opacity: 0.9,
+    vyMin: -2.6,
+    vyMax: -1.4,
+    vxBias: 0.45,
+    swayAmp: 0.85,
+    swayFreq: 1.5,
+    yMin: 0.15,
+    yMax: 13.5,
+    orbit: false
+  },
+  rain: {
+    sprite: 'rain',
+    colors: [0x93c5fd, 0xbfdbfe, 0x60a5fa, 0xf87171],
+    size: 0.56,
+    opacity: 0.72,
+    vyMin: -12.5,
+    vyMax: -9.0,
+    vxBias: -1.65,
+    swayAmp: 0.12,
+    swayFreq: 3.0,
+    yMin: 0.05,
+    yMax: 14.0,
+    orbit: false
+  },
+  spooky: {
+    sprite: 'wisp',
+    colors: [0x4ade80, 0x22c55e, 0xf97316, 0xc084fc],
+    size: 0.48,
+    opacity: 0.82,
+    vyMin: 0.35,
+    vyMax: 0.95,
+    vxBias: 0.0,
+    swayAmp: 0.95,
+    swayFreq: 1.3,
+    yMin: 0.3,
+    yMax: 9.5,
+    orbit: false
+  },
+  elements: {
+    sprite: 'wisp',
+    colors: [0x38bdf8, 0xf59e0b, 0x34d399, 0xf8fafc],
+    size: 0.44,
+    opacity: 0.85,
+    vyMin: -0.25,
+    vyMax: 0.55,
+    vxBias: 0.0,
+    swayAmp: 0.45,
+    swayFreq: 1.8,
+    yMin: 0.5,
+    yMax: 10.5,
+    orbit: true
+  },
+  sparkles: {
+    sprite: 'wisp',
+    colors: [0xef4444, 0xf97316, 0xfacc15, 0x22c55e, 0x38bdf8, 0xa855f7],
+    size: 0.44,
+    opacity: 0.85,
+    vyMin: 0.45,
+    vyMax: 1.15,
+    vxBias: 0.0,
+    swayAmp: 0.8,
+    swayFreq: 2.0,
+    yMin: 0.35,
+    yMax: 11.0,
+    orbit: false
+  },
+  jungle: {
+    sprite: 'leaf',
+    colors: [0xfde047, 0x86efac, 0x4ade80, 0xfbbf24],
+    size: 0.46,
+    opacity: 0.84,
+    vyMin: -0.9,
+    vyMax: 0.45,
+    vxBias: 0.35,
+    swayAmp: 1.15,
+    swayFreq: 1.4,
+    yMin: 0.3,
+    yMax: 11.5,
+    orbit: false
+  },
+  stardust: {
+    sprite: 'wisp',
+    colors: [0xfde047, 0xe9d5ff, 0x93c5fd],
+    size: 0.38,
+    opacity: 0.7,
+    vyMin: -0.35,
+    vyMax: 0.35,
+    vxBias: 0.0,
+    swayAmp: 0.55,
+    swayFreq: 1.1,
+    yMin: 0.4,
+    yMax: 10.5,
+    orbit: false
+  }
+};
+
+const _spriteCache = new Map();
+
+function getWeatherSpriteTexture(kind) {
+  if (_spriteCache.has(kind)) return _spriteCache.get(kind);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, 64, 64);
+
+  if (kind === 'rain') {
+    const grad = ctx.createLinearGradient(32, 4, 32, 60);
+    grad.addColorStop(0, 'rgba(255,255,255,0)');
+    grad.addColorStop(0.35, 'rgba(255,255,255,0.85)');
+    grad.addColorStop(0.85, 'rgba(255,255,255,1)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(35, 6);
+    ctx.lineTo(29, 58);
+    ctx.stroke();
+  } else if (kind === 'leaf') {
+    ctx.save();
+    ctx.translate(32, 32);
+    ctx.rotate(-0.45);
+    const grad = ctx.createRadialGradient(0, 0, 2, 0, 0, 26);
+    grad.addColorStop(0, 'rgba(255,255,255,1)');
+    grad.addColorStop(0.65, 'rgba(255,255,255,0.85)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 22, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  } else if (kind === 'snow') {
+    const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 28);
+    grad.addColorStop(0, 'rgba(255,255,255,1)');
+    grad.addColorStop(0.45, 'rgba(255,255,255,0.88)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(32, 32, 28, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    // Soft glowing wisp / star sparkle
+    const grad = ctx.createRadialGradient(32, 32, 1, 32, 32, 28);
+    grad.addColorStop(0, 'rgba(255,255,255,1)');
+    grad.addColorStop(0.28, 'rgba(255,255,255,0.82)');
+    grad.addColorStop(0.65, 'rgba(255,255,255,0.28)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(32, 32, 28, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  _spriteCache.set(kind, tex);
+  return tex;
+}
+
+/**
+ * Lightweight 3D weather particle emitter (Points + vertex colors + soft procedural sprites).
+ * Supports both anchored island clouds and mobile camera-centered weather veils.
+ */
+export class WeatherEmitter {
+  constructor({
+    type = 'snow',
+    count = 200,
+    radius = 12,
+    center = new THREE.Vector3(0, 0, 0),
+    opacityScale = 1.0
+  } = {}) {
+    this.type = 'snow';
+    this.count = count;
+    this.radius = radius;
+    this.center = center.clone();
+    this.opacityScale = opacityScale;
+    this.spec = WEATHER_SPECS.snow;
+
+    this.positions = new Float32Array(count * 3);
+    this.colors = new Float32Array(count * 3);
+    this.seeds = new Float32Array(count * 4); // [vy, phase, radiusFactor, angle]
+
+    this.geometry = new THREE.BufferGeometry();
+    this.geometry.setAttribute('position', new THREE.BufferAttribute(this.positions, 3));
+    this.geometry.setAttribute('color', new THREE.BufferAttribute(this.colors, 3));
+
+    this.material = new THREE.PointsMaterial({
+      size: 0.42,
+      map: getWeatherSpriteTexture('snow'),
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.9 * opacityScale,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+
+    this.points = new THREE.Points(this.geometry, this.material);
+    this.points.frustumCulled = false;
+
+    this.setType(type);
+  }
+
+  setType(type) {
+    if (!type || type === 'none') {
+      this.type = 'none';
+      this.points.visible = false;
+      return;
+    }
+    const spec = WEATHER_SPECS[type] || WEATHER_SPECS.stardust;
+    const changed = this.type !== type || !this._initialized;
+    this.type = type;
+    this.spec = spec;
+    this._initialized = true;
+    this.points.visible = this.opacityScale > 0.01;
+
+    this.material.map = getWeatherSpriteTexture(spec.sprite);
+    this.material.size = spec.size;
+    this.material.blending = spec.sprite === 'rain' || spec.sprite === 'snow' || spec.sprite === 'leaf'
+      ? THREE.NormalBlending
+      : THREE.AdditiveBlending;
+    this.material.needsUpdate = true;
+
+    if (!changed) return;
+
+    const palette = spec.colors.map((hex) => new THREE.Color(hex));
+    for (let i = 0; i < this.count; i++) {
+      const i3 = i * 3;
+      const i4 = i * 4;
+      const angle = Math.random() * Math.PI * 2;
+      const rFrac = Math.sqrt(Math.random());
+      const dist = rFrac * this.radius;
+      this.positions[i3] = Math.cos(angle) * dist;
+      this.positions[i3 + 1] = spec.yMin + Math.random() * (spec.yMax - spec.yMin);
+      this.positions[i3 + 2] = Math.sin(angle) * dist;
+
+      const c = palette[i % palette.length];
+      this.colors[i3] = c.r;
+      this.colors[i3 + 1] = c.g;
+      this.colors[i3 + 2] = c.b;
+
+      this.seeds[i4] = spec.vyMin + Math.random() * (spec.vyMax - spec.vyMin);
+      this.seeds[i4 + 1] = Math.random() * Math.PI * 2;
+      this.seeds[i4 + 2] = rFrac;
+      this.seeds[i4 + 3] = angle;
+    }
+
+    this.geometry.attributes.position.needsUpdate = true;
+    this.geometry.attributes.color.needsUpdate = true;
+  }
+
+  setOpacityScale(scale) {
+    this.opacityScale = THREE.MathUtils.clamp(scale, 0, 1);
+    this.material.opacity = this.spec.opacity * this.opacityScale;
+    this.points.visible = this.type !== 'none' && this.opacityScale > 0.01;
+  }
+
+  setCenter(x, z) {
+    this.center.set(x, 0, z);
+    this.points.position.set(x, 0, z);
+  }
+
+  update(dt, elapsed) {
+    if (!this.points.visible) return;
+
+    const spec = this.spec;
+    const pos = this.positions;
+    const seeds = this.seeds;
+    const rMax = this.radius;
+
+    for (let i = 0; i < this.count; i++) {
+      const i3 = i * 3;
+      const i4 = i * 4;
+      const vy = seeds[i4];
+      const phase = seeds[i4 + 1];
+
+      pos[i3 + 1] += vy * dt;
+
+      if (spec.orbit) {
+        seeds[i4 + 3] += dt * (0.45 + seeds[i4 + 2] * 0.35);
+        const a = seeds[i4 + 3];
+        const rad = (0.35 + seeds[i4 + 2] * 0.65) * rMax;
+        pos[i3] = Math.cos(a) * rad;
+        pos[i3 + 2] = Math.sin(a) * rad + Math.sin(elapsed * spec.swayFreq + phase) * 0.3;
+      } else {
+        pos[i3] += (spec.vxBias + Math.cos(elapsed * spec.swayFreq + phase) * spec.swayAmp) * dt;
+        pos[i3 + 2] += Math.sin(elapsed * spec.swayFreq * 0.9 + phase) * spec.swayAmp * 0.7 * dt;
+      }
+
+      // Wrap vertically cleanly
+      if (vy < 0 && pos[i3 + 1] < spec.yMin) {
+        pos[i3 + 1] = spec.yMax;
+        if (!spec.orbit) {
+          const angle = Math.random() * Math.PI * 2;
+          const dist = Math.sqrt(Math.random()) * rMax;
+          pos[i3] = Math.cos(angle) * dist;
+          pos[i3 + 2] = Math.sin(angle) * dist;
+        }
+      } else if (vy >= 0 && pos[i3 + 1] > spec.yMax) {
+        pos[i3 + 1] = spec.yMin;
+        if (!spec.orbit) {
+          const angle = Math.random() * Math.PI * 2;
+          const dist = Math.sqrt(Math.random()) * rMax;
+          pos[i3] = Math.cos(angle) * dist;
+          pos[i3 + 2] = Math.sin(angle) * dist;
+        }
+      }
+
+      // Wrap horizontally back inside island cylinder if wind pushes particles past rim
+      if (!spec.orbit) {
+        const horiz = Math.hypot(pos[i3], pos[i3 + 2]);
+        if (horiz > rMax) {
+          pos[i3] *= -0.88;
+          pos[i3 + 2] *= -0.88;
+        }
+      }
+    }
+
+    this.geometry.attributes.position.needsUpdate = true;
+  }
+
+  dispose() {
+    this.geometry.dispose();
+    this.material.dispose();
+  }
+}
