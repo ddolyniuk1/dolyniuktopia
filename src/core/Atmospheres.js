@@ -214,10 +214,37 @@ export const ISLAND_ATMOSPHERES = {
     rimColor: 0x38bdf8,
     rimIntensity: 0.6,
     exposure: 1.14
+  },
+  hanukkah: {
+    id: 'hanukkah',
+    label: 'Festival of Lights Winter Sky',
+    weather: 'snow',
+    skyTop: 0x0b1f4b,
+    skyHorizon: 0x2563eb,
+    skyBottom: 0x172554,
+    fogColor: 0x1e3a8a,
+    fogDensity: 0.012,
+    seaColor: 0x172554,
+    seaEmissive: 0x1d4ed8,
+    moonColor: 0xfef9c3,
+    sunColor: 0xfde047,
+    sunStrength: 0.52,
+    auroraColor: 0x93c5fd,
+    auroraStrength: 0.55,
+    starOpacity: 0.68,
+    hemiSky: 0xdbeafe,
+    hemiGround: 0x1e3a8a,
+    hemiIntensity: 1.16,
+    dirColor: 0xfffbeb,
+    dirIntensity: 1.66,
+    rimColor: 0xfde047,
+    rimIntensity: 0.72,
+    exposure: 1.15
   }
 };
 
 export function inferAtmosphereId(themes = []) {
+  if (themes.includes('hanukkah') || themes.includes('menorah') || themes.includes('dreidel')) return 'hanukkah';
   if (themes.includes('physics') || themes.includes('puzzles')) return 'physics';
   if (themes.includes('christmas') || themes.includes('gingerbread') || themes.includes('hot-chocolate')) {
     return 'christmas';

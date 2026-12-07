@@ -417,6 +417,17 @@ body {
   background-clip: text;
 }
 
+.game-card[data-theme='hanukkah'] {
+  background: radial-gradient(circle at top right, rgba(250, 204, 21, 0.25), transparent 52%),
+              linear-gradient(160deg, #1d4ed8, #0f172a);
+  border-color: #facc15;
+}
+.game-card[data-theme='hanukkah'] .game-card-title {
+  background: linear-gradient(180deg, #ffffff 0%, #fef08a 58%, #93c5fd 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
 .game-card[data-theme='police'] {
   background: radial-gradient(circle at top left, rgba(239, 68, 68, 0.25), transparent 45%),
               radial-gradient(circle at top right, rgba(56, 189, 248, 0.28), transparent 45%),
@@ -635,6 +646,20 @@ body {
 .game-hud[data-theme='christmas'] .hud-prompt-card {
   background: linear-gradient(135deg, rgba(127, 29, 29, 0.92), rgba(20, 83, 45, 0.92));
   border-color: #fde047;
+}
+
+.game-hud[data-theme='hanukkah'] .hud-center-meta {
+  background: linear-gradient(145deg, rgba(29, 78, 216, 0.94), rgba(15, 23, 42, 0.94));
+  border-color: #facc15;
+}
+.game-hud[data-theme='hanukkah'] .game-badge-title {
+  background: linear-gradient(180deg, #ffffff 0%, #fef08a 58%, #93c5fd 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.game-hud[data-theme='hanukkah'] .hud-prompt-card {
+  background: linear-gradient(135deg, rgba(30, 58, 138, 0.94), rgba(15, 23, 42, 0.94));
+  border-color: #facc15;
 }
 
 .game-hud[data-theme='police'] .hud-center-meta {

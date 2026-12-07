@@ -65,7 +65,7 @@ export class Engine {
     this.splitScreen = null;
     this.baseFov = 46;
 
-    this.camera = new THREE.PerspectiveCamera(this.baseFov, width / Math.max(1, height), 0.1, 260);
+    this.camera = new THREE.PerspectiveCamera(this.baseFov, width / Math.max(1, height), 0.1, 360);
     this.camera.position.set(0, 6.5, 14.5);
 
     this.qualityMode = progress ? progress.get('graphicsQuality', 'auto') : 'auto';

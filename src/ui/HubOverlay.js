@@ -77,6 +77,7 @@ export class HubOverlay {
               <button class="filter-chip" data-theme="police" type="button">🚓 Police</button>
               <button class="filter-chip" data-theme="avatar" type="button">🌀 Avatar</button>
               <button class="filter-chip" data-theme="christmas" type="button">🎄 Christmas</button>
+              <button class="filter-chip" data-theme="hanukkah" type="button">🕎 Hanukkah</button>
               <button class="filter-chip" data-theme="blocks" type="button">🧱 Blocks</button>
               <button class="filter-chip" data-theme="george" type="button">🍌 George</button>
             </div>

@@ -31,6 +31,8 @@ import { PhysicsDrawQGame } from './PhysicsDrawQGame.js';
 import { PhysicsSlingshotGame } from './PhysicsSlingshotGame.js';
 import { PhysicsShapeBalanceGame } from './PhysicsShapeBalanceGame.js';
 import { PhysicsMarbleRampGame } from './PhysicsMarbleRampGame.js';
+import { HanukkahMenorahGame } from './HanukkahMenorahGame.js';
+import { HanukkahDreidelGame } from './HanukkahDreidelGame.js';
 
 /**
  * Add new minigame classes here to register them everywhere automatically:
@@ -41,6 +43,8 @@ export const BUILTIN_GAMES = [
   PhysicsSlingshotGame,
   PhysicsShapeBalanceGame,
   PhysicsMarbleRampGame,
+  HanukkahMenorahGame,
+  HanukkahDreidelGame,
   GeorgeBananaShareGame,
   GeorgeBananaShopGame,
   GeorgeClockTimeGame,

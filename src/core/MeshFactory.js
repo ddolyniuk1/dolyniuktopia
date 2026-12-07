@@ -142,6 +142,61 @@ export const MeshFactory = {
       textStrokeColor = '#450a0a';
       subPillBg = 'rgba(22, 163, 74, 0.55)';
       subPillFg = '#fef9c3';
+    } else if (themeStyle === 'hanukkah') {
+      // Royal sapphire & silver-gold Festival of Lights snow-frosted plaque
+      const g = ctx.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, '#1d4ed8');
+      g.addColorStop(0.55, '#1e3a8a');
+      g.addColorStop(1, '#0f172a');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+
+      // Ornate silver & golden double frame
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = Math.max(6, h * 0.06);
+      roundRectPath(pad * 0.65, pad * 0.65, w - pad * 1.3, h - pad * 1.3, h * 0.16);
+      ctx.stroke();
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = Math.max(2.5, h * 0.022);
+      roundRectPath(pad * 1.25, pad * 1.25, w - pad * 2.5, h - pad * 2.5, h * 0.12);
+      ctx.stroke();
+
+      // Gentle frosted snow puffs along the top edge
+      ctx.fillStyle = 'rgba(240, 249, 255, 0.9)';
+      const puffs = Math.max(5, Math.round(w / (h * 0.44)));
+      for (let i = 0; i <= puffs; i++) {
+        const px = (i / puffs) * w;
+        const pr = h * (0.08 + (i % 2) * 0.03);
+        ctx.beginPath();
+        ctx.arc(px, h * 0.035, pr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Golden 6-pointed star sparkles in upper corners
+      const drawHexStar = (cx, cy, rad) => {
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.72)';
+        ctx.lineWidth = Math.max(1.8, h * 0.012);
+        for (const flip of [1, -1]) {
+          ctx.beginPath();
+          for (let k = 0; k < 3; k++) {
+            const a = (k * Math.PI * 2) / 3 - (flip * Math.PI) / 2;
+            const sx = cx + Math.cos(a) * rad;
+            const sy = cy + Math.sin(a) * rad;
+            if (k === 0) ctx.moveTo(sx, sy);
+            else ctx.lineTo(sx, sy);
+          }
+          ctx.closePath();
+          ctx.stroke();
+        }
+      };
+      drawHexStar(pad * 2.3, h * 0.5, h * 0.11);
+      drawHexStar(w - pad * 2.3, h * 0.5, h * 0.11);
+
+      textGradientStops = ['#ffffff', '#fef08a', '#93c5fd'];
+      textGlowColor = 'rgba(250, 204, 21, 0.6)';
+      textStrokeColor = '#0c1938';
+      subPillBg = 'rgba(250, 204, 21, 0.28)';
+      subPillFg = '#fef9c3';
     } else if (themeStyle === 'police') {
       // Brushed navy steel + gold badge chevrons + red/blue beacon corners
       const g = ctx.createLinearGradient(0, 0, w, h);
@@ -2120,6 +2175,221 @@ export const MeshFactory = {
     pivot.rotation.z = Math.PI / 2;
     pivot.add(body);
     group.add(pivot);
+    group.scale.setScalar(scale);
+    return group;
+  },
+
+  createMenorah({ scale = 1, litCount = 8, includeShamash = true } = {}) {
+    const group = new THREE.Group();
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: 0xfacc15,
+      metalness: 0.78,
+      roughness: 0.22,
+      emissive: 0xb45309,
+      emissiveIntensity: 0.12
+    });
+    const blueWaxMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.4 });
+    const whiteWaxMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 });
+
+    // Ornate tiered base
+    const base1 = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.85, 0.22, 16), goldMat);
+    base1.position.y = 0.11;
+    base1.castShadow = true;
+    group.add(base1);
+    const base2 = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.55, 0.2, 16), goldMat);
+    base2.position.y = 0.3;
+    group.add(base2);
+
+    // Central stem
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 1.85, 12), goldMat);
+    stem.position.y = 1.25;
+    stem.castShadow = true;
+    group.add(stem);
+
+    // 4 curved paired branches (8 outer candle cups)
+    const branchRadii = [0.46, 0.82, 1.18, 1.54];
+    const branchY = 1.85;
+    for (const r of branchRadii) {
+      const arc = new THREE.Mesh(
+        new THREE.TorusGeometry(r, 0.065, 8, 24, Math.PI),
+        goldMat
+      );
+      arc.rotation.z = Math.PI;
+      arc.position.set(0, branchY, 0);
+      arc.castShadow = true;
+      group.add(arc);
+    }
+
+    const candles = [];
+    const flames = [];
+    const xPositions = [-1.54, -1.18, -0.82, -0.46, 0, 0.46, 0.82, 1.18, 1.54];
+
+    xPositions.forEach((cx, idx) => {
+      const isShamash = idx === 4;
+      const cupY = isShamash ? 2.24 : branchY + 0.04;
+
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.09, 0.16, 12), goldMat);
+      cup.position.set(cx, cupY, 0);
+      group.add(cup);
+
+      const waxH = isShamash ? 0.68 : 0.56;
+      const wax = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.075, 0.08, waxH, 10),
+        isShamash || idx % 2 === 0 ? whiteWaxMat : blueWaxMat
+      );
+      wax.position.set(cx, cupY + waxH * 0.5 + 0.04, 0);
+      wax.castShadow = true;
+      group.add(wax);
+
+      // Glowing teardrop flame
+      const flameGroup = new THREE.Group();
+      flameGroup.position.set(cx, cupY + waxH + 0.18, 0);
+      const outerFlame = new THREE.Mesh(
+        new THREE.ConeGeometry(0.1, 0.3, 10),
+        new THREE.MeshBasicMaterial({ color: 0xf97316 })
+      );
+      const innerFlame = new THREE.Mesh(
+        new THREE.ConeGeometry(0.055, 0.18, 8),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a })
+      );
+      innerFlame.position.y = -0.03;
+      flameGroup.add(outerFlame, innerFlame);
+
+      // Determine lit state (left-to-right or right-to-left across the 8 main candles)
+      const mainIdx = idx < 4 ? idx : idx > 4 ? idx - 1 : -1;
+      const isLit = isShamash ? includeShamash : mainIdx < litCount;
+      flameGroup.visible = isLit;
+      group.add(flameGroup);
+
+      candles.push({ idx, mainIdx, isShamash, x: cx, cup, wax, flame: flameGroup });
+      if (!isShamash) flames.push(flameGroup);
+    });
+
+    group.userData.candles = candles;
+    group.userData.flames = flames;
+    group.scale.setScalar(scale);
+    return group;
+  },
+
+  createDreidel({ scale = 1, color = 0x2563eb } = {}) {
+    const group = new THREE.Group();
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color,
+      roughness: 0.3,
+      metalness: 0.2
+    });
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: 0xfacc15,
+      metalness: 0.7,
+      roughness: 0.25
+    });
+
+    // Tapered bottom spinning point
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.56, 0.68, 4), bodyMat);
+    tip.rotation.x = Math.PI;
+    tip.rotation.y = Math.PI / 4;
+    tip.position.y = 0.34;
+    tip.castShadow = true;
+    group.add(tip);
+
+    // 4-sided cube body with Hebrew letters נ ג ה ש
+    const letters = ['נ', 'ג', 'ה', 'ש'];
+    const faceMats = letters.map((ch) => {
+      const tex = this.createLabelTexture(ch, {
+        bg: '#1d4ed8',
+        fg: '#fef08a',
+        border: '#facc15',
+        size: 192
+      });
+      return new THREE.MeshStandardMaterial({
+        map: tex,
+        emissiveMap: tex,
+        emissive: 0xffffff,
+        emissiveIntensity: 0.28,
+        roughness: 0.35
+      });
+    });
+    const cube = new THREE.Mesh(
+      new THREE.BoxGeometry(0.78, 0.82, 0.78),
+      [faceMats[0], faceMats[1], goldMat, bodyMat, faceMats[2], faceMats[3]]
+    );
+    cube.position.y = 1.08;
+    cube.castShadow = true;
+    group.add(cube);
+
+    // Top handle
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.52, 10), goldMat);
+    handle.position.y = 1.72;
+    handle.castShadow = true;
+    group.add(handle);
+
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), goldMat);
+    knob.position.y = 2.0;
+    group.add(knob);
+
+    group.scale.setScalar(scale);
+    return group;
+  },
+
+  createGeltCoin({ scale = 1 } = {}) {
+    const group = new THREE.Group();
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: 0xfacc15,
+      metalness: 0.78,
+      roughness: 0.22,
+      emissive: 0xd97706,
+      emissiveIntensity: 0.18
+    });
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.12, 20), goldMat);
+    disc.rotation.x = Math.PI / 2;
+    disc.castShadow = true;
+    group.add(disc);
+
+    const rim = new THREE.Mesh(
+      new THREE.TorusGeometry(0.42, 0.04, 8, 22),
+      new THREE.MeshStandardMaterial({ color: 0xfef08a, metalness: 0.85, roughness: 0.2 })
+    );
+    rim.position.z = 0.06;
+    group.add(rim);
+
+    group.scale.setScalar(scale);
+    return group;
+  },
+
+  createStarOfDavid({ scale = 1, color = 0xfde047 } = {}) {
+    const group = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({
+      color,
+      emissive: color,
+      emissiveIntensity: 0.35,
+      metalness: 0.65,
+      roughness: 0.22
+    });
+    const makeTri = (flip) => {
+      const shape = new THREE.Shape();
+      for (let i = 0; i < 3; i++) {
+        const a = (i * Math.PI * 2) / 3 + (flip ? -Math.PI / 2 : Math.PI / 2);
+        const x = Math.cos(a) * 0.7;
+        const y = Math.sin(a) * 0.7;
+        if (i === 0) shape.moveTo(x, y);
+        else shape.lineTo(x, y);
+      }
+      shape.closePath();
+      const hole = new THREE.Path();
+      for (let i = 0; i < 3; i++) {
+        const a = (i * Math.PI * 2) / 3 + (flip ? -Math.PI / 2 : Math.PI / 2);
+        const x = Math.cos(a) * 0.44;
+        const y = Math.sin(a) * 0.44;
+        if (i === 0) hole.moveTo(x, y);
+        else hole.lineTo(x, y);
+      }
+      hole.closePath();
+      shape.holes.push(hole);
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.14, bevelEnabled: false });
+      geo.translate(0, 0, -0.07);
+      return new THREE.Mesh(geo, mat);
+    };
+    group.add(makeTri(false), makeTri(true));
     group.scale.setScalar(scale);
     return group;
   }

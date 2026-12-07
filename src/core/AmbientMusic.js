@@ -10,6 +10,7 @@ export const AMBIENT_TRACKS = [
   { id: 'center', name: 'Starlight Plaza', emoji: '✨' },
   { id: 'physics', name: "Tinkerer's Dream", emoji: '🧩' },
   { id: 'christmas', name: 'Aurora Music Box', emoji: '❄️' },
+  { id: 'hanukkah', name: 'Festival of Lights', emoji: '🕎' },
   { id: 'spooky', name: 'Cozy Spooky Waltz', emoji: '🎃' },
   { id: 'police', name: 'Midnight City Chill', emoji: '🌧️' },
   { id: 'avatar', name: 'Four Elements Zen', emoji: '🌀' },
@@ -174,6 +175,25 @@ const SOUNDSCAPES = {
     sparkleChance: 0.26,
     noiseType: 'breeze',
     noiseGain: 0.015
+  },
+  hanukkah: {
+    name: 'Festival of Lights',
+    chords: [
+      [40, 47, 52, 55, 59, 64], // Em9
+      [45, 52, 57, 60, 64, 67], // Am7
+      [48, 55, 60, 64, 67, 71], // Cmaj7
+      [47, 54, 59, 63, 66, 71]  // B7 warm cadence
+    ],
+    scale: [64, 66, 67, 69, 71, 72, 74, 76, 79],
+    stepMs: 600,
+    chordBeats: 12,
+    padWave: 'sine',
+    padCutoff: 1250,
+    melodyTimbre: 'celesta',
+    melodyChance: 0.62,
+    sparkleChance: 0.34,
+    noiseType: 'wind',
+    noiseGain: 0.013
   }
 };
 

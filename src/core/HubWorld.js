@@ -16,8 +16,8 @@ const ISLAND_DEFS = [
   {
     id: 'spooky',
     name: 'Spooky Goosebumps Isle',
-    baseX: -18,
-    baseZ: -13,
+    baseX: -32,
+    baseZ: -22,
     topColor: 0x271742,
     rimColor: 0x6b21a8,
     accent: 0x4ade80,
@@ -26,8 +26,8 @@ const ISLAND_DEFS = [
   {
     id: 'police',
     name: 'Police Station Isle',
-    baseX: 18,
-    baseZ: -13,
+    baseX: 32,
+    baseZ: -22,
     topColor: 0x1e293b,
     rimColor: 0x1d4ed8,
     accent: 0x60a5fa,
@@ -36,8 +36,8 @@ const ISLAND_DEFS = [
   {
     id: 'avatar',
     name: 'Avatar & Metalbender Isle',
-    baseX: -18,
-    baseZ: 13,
+    baseX: -32,
+    baseZ: 22,
     topColor: 0x1e3a5f,
     rimColor: 0x0f766e,
     accent: 0x34d399,
@@ -45,19 +45,20 @@ const ISLAND_DEFS = [
   },
   {
     id: 'christmas',
-    name: 'Christmas Gingerbread Isle',
-    baseX: 18,
-    baseZ: 13,
+    name: 'Christmas Snow Globe Isle',
+    baseX: 32,
+    baseZ: 22,
     topColor: 0xe2e8f0,
     rimColor: 0xdc2626,
     accent: 0xf87171,
-    signTitle: 'CHRISTMAS ISLE'
+    signTitle: 'CHRISTMAS ISLE',
+    snowGlobe: true
   },
   {
     id: 'blocks',
     name: 'Numberblocks & Alphablocks Isle',
     baseX: 0,
-    baseZ: 26,
+    baseZ: 43,
     topColor: 0x1e3a8a,
     rimColor: 0xeab308,
     accent: 0xfacc15,
@@ -67,7 +68,7 @@ const ISLAND_DEFS = [
     id: 'george',
     name: 'Curious George Banana Isle',
     baseX: 0,
-    baseZ: -26,
+    baseZ: -43,
     topColor: 0x166534,
     rimColor: 0xeab308,
     accent: 0xfde047,
@@ -76,12 +77,23 @@ const ISLAND_DEFS = [
   {
     id: 'physics',
     name: 'Physics & Shapes Workshop Isle',
-    baseX: 35,
+    baseX: 60,
     baseZ: 0,
     topColor: 0x0f2a44,
     rimColor: 0x06b6d4,
     accent: 0x38bdf8,
     signTitle: 'PHYSICS & SHAPES'
+  },
+  {
+    id: 'hanukkah',
+    name: 'Hanukkah Snow Globe Isle',
+    baseX: -60,
+    baseZ: 0,
+    topColor: 0xe0f2fe,
+    rimColor: 0x1d4ed8,
+    accent: 0xfacc15,
+    signTitle: 'HANUKKAH ISLE',
+    snowGlobe: true
   }
 ];
 
@@ -99,7 +111,9 @@ const BRIDGE_DEFS = [
   { a: 'spooky', b: 'george', theme: 'jungle' },
   { a: 'police', b: 'george', theme: 'jungle' },
   { a: 'police', b: 'physics', theme: 'physics' },
-  { a: 'christmas', b: 'physics', theme: 'physics' }
+  { a: 'christmas', b: 'physics', theme: 'physics' },
+  { a: 'spooky', b: 'hanukkah', theme: 'hanukkah' },
+  { a: 'avatar', b: 'hanukkah', theme: 'hanukkah' }
 ];
 
 const ISLAND_GAME_ASSIGNMENTS = {
@@ -143,7 +157,10 @@ const ISLAND_GAME_ASSIGNMENTS = {
   'physics-draw-q': 'physics',
   'physics-slingshot-birds': 'physics',
   'physics-shape-balance': 'physics',
-  'physics-marble-ramps': 'physics'
+  'physics-marble-ramps': 'physics',
+  // Hanukkah Snow Globe Isle (2)
+  'hanukkah-menorah-math': 'hanukkah',
+  'hanukkah-dreidel-spin': 'hanukkah'
 };
 
 /** Converts a CanvasTexture into a darkened desaturated CanvasTexture (cached for fast 3D filter toggling). */
@@ -209,6 +226,8 @@ export class HubWorld {
     this._bridges = [];
     this._stations = [];
     this._islandWeather = [];
+    this._snowGlobes = [];
+    this._hanukkahFlames = [];
     this._matchedIds = null;
     this.currentIslandId = 'center';
     this._lastAtmoWeights = [{ id: 'center', weight: 1 }];
@@ -275,7 +294,7 @@ export class HubWorld {
         }
       `
     });
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(260, 260, 1, 1), this.seaMat);
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(380, 380, 1, 1), this.seaMat);
     sea.rotation.x = -Math.PI / 2;
     sea.position.y = -0.62;
     this.sea = sea;
@@ -291,6 +310,7 @@ export class HubWorld {
   _assignIslandId(meta) {
     if (ISLAND_GAME_ASSIGNMENTS[meta.id]) return ISLAND_GAME_ASSIGNMENTS[meta.id];
     const themes = meta.themes || [];
+    if (themes.includes('hanukkah') || themes.includes('menorah') || themes.includes('dreidel')) return 'hanukkah';
     if (themes.includes('physics') || themes.includes('puzzles')) return 'physics';
     if (themes.includes('george') || themes.includes('bananas')) return 'george';
     if (themes.includes('blocks') || themes.includes('numberblocks') || themes.includes('alphablocks')) {
@@ -308,7 +328,7 @@ export class HubWorld {
   }
 
   _computeIslandRadius(gameCount) {
-    return Number(Math.max(5.2, 4.4 + gameCount * 0.92).toFixed(2));
+    return Number(Math.max(7.6, 6.4 + gameCount * 1.15).toFixed(2));
   }
 
   _buildArchipelagoLayout(byIsland) {
@@ -316,6 +336,8 @@ export class HubWorld {
       iw.emitter.dispose();
     }
     this._islandWeather = [];
+    this._snowGlobes = [];
+    this._hanukkahFlames = [];
     this._islandsById.clear();
     this._bridges = [];
     this._animatedProps = [];
@@ -331,46 +353,52 @@ export class HubWorld {
     this.weatherGroup = new THREE.Group();
     this.worldContentGroup.add(this.weatherGroup);
 
-    // 1. Compute dynamic radius per island from its game count
+    // 1. Compute spacious dynamic radius per island from its game count
     const radii = {};
     for (const def of ISLAND_DEFS) {
       const count = (byIsland.get(def.id) || []).length;
       radii[def.id] = this._computeIslandRadius(count);
     }
 
-    // 2. Push outer island positions outward if needed so islands & bridges never collide even with huge counts
+    // 2. Push outer island positions outward to maintain generous ocean gaps between all islands
     const centerR = radii.center;
-    const baseDist = Math.hypot(18, 13);
     const minVerticalGap = Math.max(
-      radii.spooky + radii.avatar + 4.5,
-      radii.police + radii.christmas + 4.5
+      radii.spooky + radii.avatar + 10.0,
+      radii.police + radii.christmas + 10.0
     );
-    const verticalScale = Math.max(1, minVerticalGap / 26);
+    const verticalScale = Math.max(1, minVerticalGap / 44);
 
     for (const def of ISLAND_DEFS) {
       let x = def.baseX;
       let z = def.baseZ * verticalScale;
       if (def.id === 'blocks') {
         const minSouth = Math.max(
-          centerR + radii.blocks + 4.4,
-          13 * verticalScale + Math.max(radii.avatar, radii.christmas) + radii.blocks - 5.0
+          centerR + radii.blocks + 10.5,
+          22 * verticalScale + Math.max(radii.avatar, radii.christmas) + radii.blocks - 5.5
         );
         z = Math.max(z, minSouth);
       } else if (def.id === 'george') {
         const minNorth = Math.max(
-          centerR + radii.george + 4.4,
-          13 * verticalScale + Math.max(radii.spooky, radii.police) + radii.george - 5.0
+          centerR + radii.george + 10.5,
+          22 * verticalScale + Math.max(radii.spooky, radii.police) + radii.george - 5.5
         );
         z = Math.min(z, -minNorth);
       } else if (def.id === 'physics') {
         const minEast = Math.max(
-          centerR + radii.physics + 14.0,
-          18 + Math.max(radii.police, radii.christmas) + radii.physics - 1.5
+          centerR + radii.physics + 24.0,
+          32 + Math.max(radii.police, radii.christmas) + radii.physics + 1.5
         );
         x = Math.max(x, minEast);
         z = 0;
+      } else if (def.id === 'hanukkah') {
+        const minWest = Math.max(
+          centerR + radii.hanukkah + 24.0,
+          32 + Math.max(radii.spooky, radii.avatar) + radii.hanukkah + 1.5
+        );
+        x = Math.min(x, -minWest);
+        z = 0;
       } else if (def.id !== 'center') {
-        const minRadialDist = centerR + radii[def.id] + 4.4;
+        const minRadialDist = centerR + radii[def.id] + 10.5;
         const currDist = Math.hypot(x, z);
         if (currDist < minRadialDist) {
           const factor = minRadialDist / currDist;
@@ -425,16 +453,19 @@ export class HubWorld {
       this.walkableGroup.add(island.group);
       this._islandsById.set(def.id, island);
       this._addIslandDecor(island);
+      if (def.snowGlobe) {
+        this._addSnowGlobe(island);
+      }
 
       const atmo = ISLAND_ATMOSPHERES[def.id] || ISLAND_ATMOSPHERES.center;
       if (atmo.weather && atmo.weather !== 'none') {
-        const baseCount = def.id === 'christmas' ? 140 : def.id === 'police' ? 115 : 48;
+        const baseCount = def.id === 'christmas' || def.id === 'hanukkah' ? 145 : def.id === 'police' ? 115 : 48;
         const scaledCount = Math.max(24, Math.round(baseCount * this.engine.getParticleScale()));
         const emitter = new WeatherEmitter({
           type: atmo.weather,
           count: scaledCount,
-          radius: island.radius + 1.5,
-          opacityScale: def.id === 'spooky' ? 0.55 : 0.78
+          radius: def.snowGlobe ? island.radius * 0.88 : island.radius + 1.5,
+          opacityScale: def.id === 'spooky' ? 0.55 : 0.82
         });
         emitter.setCenter(island.x, island.z);
         this.weatherGroup.add(emitter.points);
@@ -563,9 +594,29 @@ export class HubWorld {
         g.add(m);
         this._animatedProps.push({ mesh: m, baseY: sp.y, bobAmp: 0.18, spinSpeed: 0.85 });
       }
+    } else if (island.id === 'hanukkah') {
+      // Grand glowing golden Menorah centerpiece + spinning dreidels + Star of David!
+      const menorah = MeshFactory.createMenorah({ scale: 1.28, litCount: 8, includeShamash: true });
+      menorah.position.set(0, 0.08, 0);
+      g.add(menorah);
+      if (menorah.userData.candles) {
+        for (const c of menorah.userData.candles) {
+          this._hanukkahFlames.push(c.flame);
+        }
+      }
+      for (const [dx, dz] of [[-r * 0.48, -r * 0.36], [r * 0.48, r * 0.36]]) {
+        const dr = MeshFactory.createDreidel({ scale: 1.0, color: 0x2563eb });
+        dr.position.set(dx, 0.14, dz);
+        g.add(dr);
+        this._animatedProps.push({ mesh: dr, baseY: 0.14, bobAmp: 0.06, spinSpeed: 1.1 });
+      }
+      const star = MeshFactory.createStarOfDavid({ scale: 0.9, color: 0xfde047 });
+      star.position.set(0, 3.55, 0);
+      g.add(star);
+      this._animatedProps.push({ mesh: star, baseY: 3.55, bobAmp: 0.12, spinSpeed: 0.65 });
     }
 
-    // Creative themed island welcome signboard placed neatly on the outer crest
+    // Creative themed island welcome signboard centered right above the heart of every island!
     const islandEmojis = {
       center: '✨',
       spooky: '🎃',
@@ -574,11 +625,12 @@ export class HubWorld {
       christmas: '🎄',
       blocks: '🧱',
       george: '🍌',
-      physics: '🧩'
+      physics: '🧩',
+      hanukkah: '🕎'
     };
     const sign = MeshFactory.createBlockTile(island.signTitle, {
-      width: 4.1,
-      height: 1.24,
+      width: 4.5,
+      height: 1.32,
       depth: 0.24,
       color: island.rimColor,
       bg: '#0f172a',
@@ -587,20 +639,138 @@ export class HubWorld {
       emoji: islandEmojis[island.id] || '',
       themeStyle: island.id
     });
-    if (island.id === 'center') {
-      sign.position.set(0, 3.85, -0.5);
-    } else if (island.id === 'physics') {
-      sign.position.set(r * 0.84, 4.15, 0);
-    } else if (island.id === 'spooky' || island.id === 'police' || island.id === 'george') {
-      sign.position.set(0, 4.15, -r * 0.84);
-    } else {
-      sign.position.set(0, 4.15, r * 0.84);
-    }
+    const signY = island.id === 'hanukkah' ? 5.35 : island.id === 'christmas' ? 5.1 : 4.55;
+    sign.position.set(0, signY, 0);
     sign.traverse((o) => {
       o.raycast = () => {};
     });
     g.add(sign);
     island.sign = sign;
+  }
+
+  /**
+   * Wraps Christmas Isle & Hanukkah Isle in a gleaming Fresnel glass snow-globe dome
+   * with an ornate wooden/metallic collar. The glass smoothly fades to 0% opacity when
+   * the explorer approaches and enters so gameplay inside is 100% crystal clear!
+   */
+  _addSnowGlobe(island) {
+    const r = island.radius;
+    const isHanukkah = island.id === 'hanukkah';
+
+    // Ornate carved snow-globe base collar hugging the island outer rim
+    const collarMat = new THREE.MeshStandardMaterial({
+      color: isHanukkah ? 0x1e40af : 0x991b1b,
+      roughness: 0.35,
+      metalness: 0.45
+    });
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(r * 0.99, 0.32, 12, 48), collarMat);
+    collar.rotation.x = Math.PI / 2;
+    collar.position.y = -0.18;
+    collar.raycast = () => {};
+    island.group.add(collar);
+
+    const goldRingMat = new THREE.MeshStandardMaterial({
+      color: isHanukkah ? 0xfacc15 : 0xfbbf24,
+      roughness: 0.22,
+      metalness: 0.78
+    });
+    const goldRim = new THREE.Mesh(new THREE.TorusGeometry(r * 1.01, 0.14, 10, 48), goldRingMat);
+    goldRim.rotation.x = Math.PI / 2;
+    goldRim.position.y = 0.04;
+    goldRim.raycast = () => {};
+    island.group.add(goldRim);
+
+    // Sculpted lower snow-globe wooden/sapphire pedestal foot beneath the island
+    const baseFoot = new THREE.Mesh(
+      new THREE.CylinderGeometry(r * 1.02, r * 1.12, 1.5, 36),
+      collarMat
+    );
+    baseFoot.position.y = -1.05;
+    baseFoot.raycast = () => {};
+    island.group.add(baseFoot);
+
+    // Gleaming blown-glass Fresnel dome shader (fades smoothly via uFade!)
+    const uniforms = {
+      uFade: { value: 1.0 },
+      uTint: { value: new THREE.Color(isHanukkah ? 0x93c5fd : 0xe0f2fe) },
+      uRimColor: { value: new THREE.Color(isHanukkah ? 0xfef08a : 0xffffff) },
+      uTime: { value: 0 }
+    };
+    const glassMat = new THREE.ShaderMaterial({
+      uniforms,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.FrontSide,
+      vertexShader: `
+        varying vec3 vNormalW;
+        varying vec3 vWorldPos;
+        varying vec3 vLocalPos;
+        void main() {
+          vLocalPos = position;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          vNormalW = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform float uFade;
+        uniform vec3 uTint;
+        uniform vec3 uRimColor;
+        uniform float uTime;
+        varying vec3 vNormalW;
+        varying vec3 vWorldPos;
+        varying vec3 vLocalPos;
+
+        void main() {
+          vec3 N = normalize(vNormalW);
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          float ndotv = max(dot(N, V), 0.0);
+
+          // Crisp glass Fresnel edge glow
+          float fresnel = pow(1.0 - ndotv, 2.25);
+
+          // Curved glossy specular window glint on upper-left of snow globe
+          vec3 L1 = normalize(vec3(-0.45, 0.78, 0.52));
+          vec3 H1 = normalize(L1 + V);
+          float spec1 = pow(max(dot(N, H1), 0.0), 34.0);
+
+          vec3 L2 = normalize(vec3(0.6, 0.55, 0.45));
+          vec3 H2 = normalize(L2 + V);
+          float spec2 = pow(max(dot(N, H2), 0.0), 18.0) * 0.45;
+
+          // Subtle snowy frost ring near the base lip of the dome
+          float hNorm = clamp(vLocalPos.y / max(1.0, length(vLocalPos)), 0.0, 1.0);
+          float baseFrost = smoothstep(0.18, 0.0, hNorm) * 0.32;
+
+          vec3 col = mix(uTint, uRimColor, clamp(fresnel * 0.8 + spec1, 0.0, 1.0));
+          col += vec3(1.0) * (spec1 * 0.95 + spec2 * 0.4 + baseFrost * 0.5);
+
+          float alpha = clamp(0.08 + fresnel * 0.64 + spec1 * 0.75 + spec2 * 0.25 + baseFrost, 0.0, 0.88) * uFade;
+          gl_FragColor = vec4(col, alpha);
+        }
+      `
+    });
+
+    const domeRadius = r * 1.03;
+    const dome = new THREE.Mesh(
+      new THREE.SphereGeometry(domeRadius, 36, 22, 0, Math.PI * 2, 0, Math.PI * 0.52),
+      glassMat
+    );
+    dome.position.y = -0.1;
+    dome.renderOrder = 6;
+    dome.raycast = () => {};
+    island.group.add(dome);
+
+    this._snowGlobes.push({
+      id: island.id,
+      x: island.x,
+      z: island.z,
+      radius: r,
+      dome,
+      uniforms,
+      currentFade: 1.0
+    });
   }
 
   _buildBridge({ a, b, theme }) {
@@ -630,7 +800,8 @@ export class HubWorld {
       winter: { deck: 0x64748b, rail: 0xbae6fd, post: 0x22c55e },
       rainbow: { deck: 0x1e40af, rail: 0xfacc15, post: 0xef4444 },
       jungle: { deck: 0x92400e, rail: 0x22c55e, post: 0xfacc15 },
-      physics: { deck: 0x0f2a44, rail: 0x38bdf8, post: 0xfacc15 }
+      physics: { deck: 0x0f2a44, rail: 0x38bdf8, post: 0xfacc15 },
+      hanukkah: { deck: 0x1e3a8a, rail: 0xe0f2fe, post: 0xfacc15 }
     };
     const pal = paletteMap[theme] || paletteMap.spooky;
 
@@ -1037,6 +1208,18 @@ export class HubWorld {
         g.add(marble);
         return g;
       }
+      case 'hanukkah-menorah-math':
+        return MeshFactory.createMenorah({ scale: 0.62, litCount: 8 });
+      case 'hanukkah-dreidel-spin': {
+        const g = new THREE.Group();
+        const dr = MeshFactory.createDreidel({ scale: 0.68, color: 0x2563eb });
+        dr.position.set(-0.24, 0, 0);
+        g.add(dr);
+        const c1 = MeshFactory.createGeltCoin({ scale: 0.6 });
+        c1.position.set(0.45, 0.4, 0.25);
+        g.add(c1);
+        return g;
+      }
       default: {
         const t = MeshFactory.createBlockTile(meta.icon || '⭐', {
           width: 1.4,
@@ -1054,7 +1237,7 @@ export class HubWorld {
 
   /** Computes clean station angles along each island's safe outer arc away from bridges. */
   _getStationCoords(island, idx, count) {
-    const ringR = island.id === 'center' ? island.radius - 2.6 : island.radius - 2.65;
+    const ringR = island.id === 'center' ? island.radius - 3.1 : island.radius - 3.25;
     if (island.id === 'center') {
       const fixed = [0, Math.PI, -Math.PI * 0.65, Math.PI * 0.35];
       const angle = idx < fixed.length ? fixed[idx] : (idx / Math.max(1, count)) * Math.PI * 2;
@@ -1071,7 +1254,8 @@ export class HubWorld {
       christmas: [-Math.PI * 0.28, Math.PI * 0.64],
       blocks: [Math.PI * 0.06, Math.PI * 0.94],
       george: [-Math.PI * 0.92, -Math.PI * 0.08],
-      physics: [-Math.PI * 0.44, Math.PI * 0.44]
+      physics: [-Math.PI * 0.44, Math.PI * 0.44],
+      hanukkah: [Math.PI * 0.62, Math.PI * 1.38]
     };
     const [a0, a1] = arcMap[island.id] || [0, Math.PI * 1.5];
     if (count === 1) {
@@ -1598,7 +1782,7 @@ export class HubWorld {
       }
     }
     let moving = false;
-    let speed = 10.8;
+    let speed = 13.4;
 
     if (mx !== 0 || mz !== 0) {
       this.autoWalkQueue = [];
@@ -1627,7 +1811,7 @@ export class HubWorld {
         mx = dx / dist;
         mz = dz / dist;
         moving = true;
-        speed = 13.5;
+        speed = 16.8;
       }
     }
 
@@ -1678,13 +1862,34 @@ export class HubWorld {
     }
 
     this._updateAtmosphere(false);
-    // Distance-cull island weather emitters so off-screen islands consume 0 CPU/GPU
+    // Distance-cull island weather emitters (keep wide enough to see snow swirling inside nearby snow globes!)
     for (const iw of this._islandWeather) {
       const d = Math.hypot(this.playerPos.x - iw.x, this.playerPos.z - iw.z);
-      const near = d < 34;
+      const near = d < 54;
       iw.emitter.points.visible = near;
       if (near) {
         iw.emitter.update(dt, elapsed);
+      }
+    }
+
+    // Smoothly fade snow-globe glass domes away as you approach & enter Christmas or Hanukkah Island!
+    for (const globe of this._snowGlobes) {
+      const dPlayer = Math.hypot(this.playerPos.x - globe.x, this.playerPos.z - globe.z);
+      const enterDist = globe.radius + 2.4;
+      const fullOutDist = globe.radius + 10.5;
+      const rawT = THREE.MathUtils.clamp((dPlayer - enterDist) / (fullOutDist - enterDist), 0, 1);
+      const targetFade = rawT * rawT * (3 - 2 * rawT); // smoothstep
+      globe.currentFade += (targetFade - globe.currentFade) * (1 - Math.exp(-8.5 * dt));
+      globe.uniforms.uFade.value = globe.currentFade;
+      globe.uniforms.uTime.value = elapsed;
+      globe.dome.visible = globe.currentFade > 0.015;
+    }
+
+    // Gentle candle flicker on Hanukkah Island's centerpiece Menorah
+    for (let i = 0; i < this._hanukkahFlames.length; i++) {
+      const fl = this._hanukkahFlames[i];
+      if (fl && fl.visible) {
+        fl.scale.set(1, 1 + Math.sin(elapsed * 8 + i * 1.4) * 0.12, 1);
       }
     }
 

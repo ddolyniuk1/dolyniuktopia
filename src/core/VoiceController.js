@@ -83,6 +83,7 @@ const ORDINAL_INDEX = {
 
 const ISLAND_KEYWORDS = [
   { id: 'christmas', words: ['christmas', 'winter', 'snow', 'santa', 'gingerbread', 'cocoa', 'snowman', 'holiday'] },
+  { id: 'hanukkah', words: ['hanukkah', 'hannukah', 'chanukah', 'menorah', 'dreidel', 'gelt', 'festival of lights'] },
   { id: 'george', words: ['george', 'curious george', 'monkey', 'banana', 'bananas', 'jungle', 'market'] },
   { id: 'blocks', words: ['numberblocks', 'number blocks', 'alphablocks', 'alpha blocks', 'blocks'] },
   { id: 'spooky', words: ['spooky', 'halloween', 'skeleton', 'skeletons', 'ghost', 'pumpkin', 'goosebumps', 'monster'] },
