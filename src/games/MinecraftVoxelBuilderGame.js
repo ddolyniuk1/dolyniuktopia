@@ -38,8 +38,8 @@ export class MinecraftVoxelBuilderGame extends MiniGame {
 
   getCameraView() {
     return {
-      position: new THREE.Vector3(0, 5.4, 11.8),
-      lookAt: new THREE.Vector3(0, 2.2, 0)
+      position: new THREE.Vector3(0, 5.2, 13.6),
+      lookAt: new THREE.Vector3(0, 2.3, 0)
     };
   }
 
