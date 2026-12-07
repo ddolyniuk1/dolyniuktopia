@@ -142,6 +142,14 @@ function bootstrap() {
     voice,
     launchGame,
     goHome,
+    getPerfStats() {
+      return {
+        render: { ...engine.renderer.info.render },
+        memory: { ...engine.renderer.info.memory },
+        programs: engine.renderer.info.programs ? engine.renderer.info.programs.length : 0,
+        culling: hubWorld.getCullingStats()
+      };
+    },
     registerGame(GameClass) {
       registry.register(GameClass);
       hubWorld.rebuildPortals();

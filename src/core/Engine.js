@@ -110,6 +110,7 @@ export class Engine {
     // Smoothly blended skybox & lighting states
     this._envCurrent = makeEnvState(DEFAULT_ENV);
     this._envTarget = makeEnvState(DEFAULT_ENV);
+    this._envDirty = true;
     this._weatherCurrentOpacity = 0;
     this._weatherTargetOpacity = 0;
     this._weatherTargetType = 'none';
@@ -521,6 +522,7 @@ export class Engine {
     t.rimColor.setHex(theme.rimColor ?? DEFAULT_ENV.rimColor);
     t.rimIntensity = theme.rimIntensity ?? DEFAULT_ENV.rimIntensity;
     t.exposure = theme.exposure ?? DEFAULT_ENV.exposure;
+    this._envDirty = true;
 
     if (immediate) {
       const cur = this._envCurrent;
@@ -702,7 +704,13 @@ export class Engine {
   _raycastInteractives() {
     if (!this.interactives.length) return null;
     this.raycaster.setFromCamera(this.pointer, this.camera);
-    const roots = this.interactives.map((e) => e.object3d);
+    // Skip raycasting against culled/invisible objects for faster click & hover!
+    const roots = [];
+    for (let i = 0; i < this.interactives.length; i++) {
+      const obj = this.interactives[i].object3d;
+      if (obj && obj.visible) roots.push(obj);
+    }
+    if (!roots.length) return null;
 
     // When the Animal Crossing world curve is active, trace a 5-segment curved ray so distant curved clicks are spot-on!
     if (WORLD_CURVE_UNIFORMS.uCurveStrength.value > 0.001) {
@@ -895,34 +903,47 @@ export class Engine {
         this.dirLight.position.set(fx + 10, 18, fz + 12);
       }
 
-      // Smoothly blend skybox, sea tint, aurora, fog, and atmospheric lighting
-      const envAlpha = 1 - Math.exp(-3.6 * blendDt);
-      const cur = this._envCurrent;
-      const tgt = this._envTarget;
-      cur.skyTop.lerp(tgt.skyTop, envAlpha);
-      cur.skyHorizon.lerp(tgt.skyHorizon, envAlpha);
-      cur.skyBottom.lerp(tgt.skyBottom, envAlpha);
-      cur.fogColor.lerp(tgt.fogColor, envAlpha);
-      cur.seaColor.lerp(tgt.seaColor, envAlpha);
-      cur.seaEmissive.lerp(tgt.seaEmissive, envAlpha);
-      cur.moonColor.lerp(tgt.moonColor, envAlpha);
-      cur.sunColor.lerp(tgt.sunColor, envAlpha);
-      cur.auroraColor.lerp(tgt.auroraColor, envAlpha);
-      cur.hemiSky.lerp(tgt.hemiSky, envAlpha);
-      cur.hemiGround.lerp(tgt.hemiGround, envAlpha);
-      cur.dirColor.lerp(tgt.dirColor, envAlpha);
-      cur.rimColor.lerp(tgt.rimColor, envAlpha);
-
-      cur.fogDensity = THREE.MathUtils.lerp(cur.fogDensity, tgt.fogDensity, envAlpha);
-      cur.sunStrength = THREE.MathUtils.lerp(cur.sunStrength, tgt.sunStrength, envAlpha);
-      cur.auroraStrength = THREE.MathUtils.lerp(cur.auroraStrength, tgt.auroraStrength, envAlpha);
-      cur.starOpacity = THREE.MathUtils.lerp(cur.starOpacity, tgt.starOpacity, envAlpha);
-      cur.hemiIntensity = THREE.MathUtils.lerp(cur.hemiIntensity, tgt.hemiIntensity, envAlpha);
-      cur.dirIntensity = THREE.MathUtils.lerp(cur.dirIntensity, tgt.dirIntensity, envAlpha);
-      cur.rimIntensity = THREE.MathUtils.lerp(cur.rimIntensity, tgt.rimIntensity, envAlpha);
-      cur.exposure = THREE.MathUtils.lerp(cur.exposure, tgt.exposure, envAlpha);
+      // Smoothly blend skybox, sea tint, aurora, fog, and atmospheric lighting (skip when converged!)
       this.skyUniforms.uTime.value = this.elapsed;
-      this._applyEnvironmentState();
+      if (this._envDirty) {
+        const envAlpha = 1 - Math.exp(-3.6 * blendDt);
+        const cur = this._envCurrent;
+        const tgt = this._envTarget;
+        cur.skyTop.lerp(tgt.skyTop, envAlpha);
+        cur.skyHorizon.lerp(tgt.skyHorizon, envAlpha);
+        cur.skyBottom.lerp(tgt.skyBottom, envAlpha);
+        cur.fogColor.lerp(tgt.fogColor, envAlpha);
+        cur.seaColor.lerp(tgt.seaColor, envAlpha);
+        cur.seaEmissive.lerp(tgt.seaEmissive, envAlpha);
+        cur.moonColor.lerp(tgt.moonColor, envAlpha);
+        cur.sunColor.lerp(tgt.sunColor, envAlpha);
+        cur.auroraColor.lerp(tgt.auroraColor, envAlpha);
+        cur.hemiSky.lerp(tgt.hemiSky, envAlpha);
+        cur.hemiGround.lerp(tgt.hemiGround, envAlpha);
+        cur.dirColor.lerp(tgt.dirColor, envAlpha);
+        cur.rimColor.lerp(tgt.rimColor, envAlpha);
+
+        cur.fogDensity = THREE.MathUtils.lerp(cur.fogDensity, tgt.fogDensity, envAlpha);
+        cur.sunStrength = THREE.MathUtils.lerp(cur.sunStrength, tgt.sunStrength, envAlpha);
+        cur.auroraStrength = THREE.MathUtils.lerp(cur.auroraStrength, tgt.auroraStrength, envAlpha);
+        cur.starOpacity = THREE.MathUtils.lerp(cur.starOpacity, tgt.starOpacity, envAlpha);
+        cur.hemiIntensity = THREE.MathUtils.lerp(cur.hemiIntensity, tgt.hemiIntensity, envAlpha);
+        cur.dirIntensity = THREE.MathUtils.lerp(cur.dirIntensity, tgt.dirIntensity, envAlpha);
+        cur.rimIntensity = THREE.MathUtils.lerp(cur.rimIntensity, tgt.rimIntensity, envAlpha);
+        cur.exposure = THREE.MathUtils.lerp(cur.exposure, tgt.exposure, envAlpha);
+        this._applyEnvironmentState();
+
+        const diff =
+          Math.abs(cur.skyTop.r - tgt.skyTop.r) +
+          Math.abs(cur.skyTop.g - tgt.skyTop.g) +
+          Math.abs(cur.skyTop.b - tgt.skyTop.b) +
+          Math.abs(cur.fogColor.r - tgt.fogColor.r) +
+          Math.abs(cur.auroraStrength - tgt.auroraStrength) +
+          Math.abs(cur.sunStrength - tgt.sunStrength);
+        if (diff < 0.0008) {
+          this._envDirty = false;
+        }
+      }
 
       // Anchor skybox, moon, and stars relative to viewer
       const skyX = this.splitScreen ? 0 : this.camera.position.x;

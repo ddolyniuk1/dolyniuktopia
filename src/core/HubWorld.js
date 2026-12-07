@@ -6,6 +6,7 @@ import {
   WORLD_CURVE_GLSL_DECL,
   applyWorldCurveToObject
 } from './WorldCurve.js';
+import { OcclusionCuller } from './OcclusionCuller.js';
 
 const ISLAND_DEFS = [
   {
@@ -253,6 +254,30 @@ export class HubWorld {
     this._hanukkahFlames = [];
     this._npcs = [];
     this._matchedIds = null;
+    this.culler = new OcclusionCuller({ width: 64, height: 32 });
+    this._sharedGeos = {
+      bridgeDeck: new THREE.BoxGeometry(3.3, 0.24, 1.0, 1, 1, 14),
+      bridgeRail: new THREE.BoxGeometry(0.14, 0.14, 1.0, 1, 1, 14),
+      bridgePost: new THREE.CylinderGeometry(0.1, 0.12, 0.85, 8),
+      bridgeCap: new THREE.SphereGeometry(0.16, 8, 8),
+      stationPad: new THREE.CylinderGeometry(1.3, 1.48, 0.26, 20),
+      stationHit: new THREE.CylinderGeometry(1.5, 1.5, 3.0, 10),
+      npcHit: new THREE.CylinderGeometry(0.95, 0.95, 2.2, 10),
+      stripeSmall: new THREE.BoxGeometry(3.1, 0.04, 0.35),
+      stripeRainbow: new THREE.BoxGeometry(3.0, 0.045, 0.55)
+    };
+    // Material with visible=false skips WebGL draw calls completely while preserving Mesh.raycast()!
+    this._invisibleHitMat = new THREE.MeshBasicMaterial({ visible: false });
+    this._cullStats = {
+      visibleIslands: 0,
+      totalIslands: 0,
+      visibleBridges: 0,
+      totalBridges: 0,
+      visibleStations: 0,
+      totalStations: 0,
+      visibleNPCs: 0,
+      totalNPCs: 0
+    };
     this.currentIslandId = 'center';
     this._lastAtmoWeights = [{ id: 'center', weight: 1 }];
 
@@ -523,7 +548,10 @@ export class HubWorld {
   }
 
   _addIslandDecor(island) {
-    const g = island.group;
+    const decorGroup = new THREE.Group();
+    island.group.add(decorGroup);
+    island.decorGroup = decorGroup;
+    const g = decorGroup;
     const r = island.radius;
 
     if (island.id === 'center') {
@@ -779,14 +807,15 @@ export class HubWorld {
       fg: '#ffffff',
       border: `#${island.accent.toString(16).padStart(6, '0')}`,
       emoji: islandEmojis[island.id] || '',
-      themeStyle: island.id
+      themeStyle: island.id,
+      castShadow: false
     });
     const signY = island.id === 'hanukkah' ? 5.35 : island.id === 'christmas' || island.id === 'minecraft' ? 5.15 : 4.55;
     sign.position.set(0, signY, 0);
     sign.traverse((o) => {
       o.raycast = () => {};
     });
-    g.add(sign);
+    island.group.add(sign);
     island.sign = sign;
   }
 
@@ -906,11 +935,8 @@ export class HubWorld {
       const mesh = spec.build();
       mesh.position.set(wx, spec.floating ? 0.45 : 0.08, wz);
 
-      // Invisible generous click cylinder so kids can tap NPCs effortlessly
-      const hit = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.95, 0.95, 2.2, 10),
-        new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
-      );
+      // Zero-draw-call generous click cylinder so kids can tap NPCs effortlessly
+      const hit = new THREE.Mesh(this._sharedGeos.npcHit, this._invisibleHitMat);
       hit.position.y = 1.1;
       mesh.add(hit);
 
@@ -1105,9 +1131,10 @@ export class HubWorld {
     bridgeGroup.rotation.y = yaw;
 
     const deck = new THREE.Mesh(
-      new THREE.BoxGeometry(3.3, 0.24, spanLen, 1, 1, 14),
+      this._sharedGeos.bridgeDeck,
       new THREE.MeshStandardMaterial({ color: pal.deck, roughness: 0.65 })
     );
+    deck.scale.set(1, 1, spanLen);
     deck.position.y = -0.02;
     deck.receiveShadow = true;
     bridgeGroup.add(deck);
@@ -1119,30 +1146,55 @@ export class HubWorld {
       emissiveIntensity: 0.4
     });
 
+    // Batch both rails into 1 InstancedMesh & all 6 posts + 6 caps into 2 InstancedMeshes!
+    const dummy = new THREE.Object3D();
+    const railsInst = new THREE.InstancedMesh(this._sharedGeos.bridgeRail, railMat, 2);
+    [-1.55, 1.55].forEach((sx, idx) => {
+      dummy.position.set(sx, 0.72, 0);
+      dummy.scale.set(1, 1, spanLen);
+      dummy.updateMatrix();
+      railsInst.setMatrixAt(idx, dummy.matrix);
+    });
+    railsInst.instanceMatrix.needsUpdate = true;
+    bridgeGroup.add(railsInst);
+
+    const detailGroup = new THREE.Group();
+    const postsInst = new THREE.InstancedMesh(this._sharedGeos.bridgePost, railMat, 6);
+    const capsInst = new THREE.InstancedMesh(this._sharedGeos.bridgeCap, postMat, 6);
+    dummy.scale.set(1, 1, 1);
+    let pIdx = 0;
     for (const sx of [-1.55, 1.55]) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, spanLen, 1, 1, 14), railMat);
-      rail.position.set(sx, 0.72, 0);
-      bridgeGroup.add(rail);
-
       for (const pz of [-spanLen * 0.35, 0, spanLen * 0.35]) {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.85, 8), railMat);
-        post.position.set(sx, 0.42, pz);
-        bridgeGroup.add(post);
-
-        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), postMat);
-        cap.position.set(sx, 0.92, pz);
-        bridgeGroup.add(cap);
+        dummy.position.set(sx, 0.42, pz);
+        dummy.updateMatrix();
+        postsInst.setMatrixAt(pIdx, dummy.matrix);
+        dummy.position.set(sx, 0.92, pz);
+        dummy.updateMatrix();
+        capsInst.setMatrixAt(pIdx, dummy.matrix);
+        pIdx += 1;
       }
     }
+    postsInst.instanceMatrix.needsUpdate = true;
+    capsInst.instanceMatrix.needsUpdate = true;
+    detailGroup.add(postsInst, capsInst);
+    bridgeGroup.add(detailGroup);
 
     if (theme === 'christmas') {
-      for (let z = -spanLen * 0.4; z <= spanLen * 0.4; z += 1.2) {
-        const stripe = new THREE.Mesh(
-          new THREE.BoxGeometry(3.1, 0.04, 0.35),
-          new THREE.MeshStandardMaterial({ color: 0xfef2f2 })
+      const zs = [];
+      for (let z = -spanLen * 0.4; z <= spanLen * 0.4; z += 1.2) zs.push(z);
+      if (zs.length) {
+        const stripesInst = new THREE.InstancedMesh(
+          this._sharedGeos.stripeSmall,
+          new THREE.MeshStandardMaterial({ color: 0xfef2f2 }),
+          zs.length
         );
-        stripe.position.set(0, 0.11, z);
-        bridgeGroup.add(stripe);
+        zs.forEach((z, idx) => {
+          dummy.position.set(0, 0.11, z);
+          dummy.updateMatrix();
+          stripesInst.setMatrixAt(idx, dummy.matrix);
+        });
+        stripesInst.instanceMatrix.needsUpdate = true;
+        bridgeGroup.add(stripesInst);
       }
     } else if (theme === 'police') {
       const stripe = new THREE.Mesh(
@@ -1153,18 +1205,33 @@ export class HubWorld {
       bridgeGroup.add(stripe);
     } else if (theme === 'rainbow') {
       const rainbowColors = [0xef4444, 0xf97316, 0xfacc15, 0x22c55e, 0x38bdf8, 0xa855f7];
-      let idx = 0;
-      for (let z = -spanLen * 0.42; z <= spanLen * 0.42; z += 1.05) {
-        const stripe = new THREE.Mesh(
-          new THREE.BoxGeometry(3.0, 0.045, 0.55),
-          new THREE.MeshBasicMaterial({ color: rainbowColors[idx % rainbowColors.length] })
+      const zs = [];
+      for (let z = -spanLen * 0.42; z <= spanLen * 0.42; z += 1.05) zs.push(z);
+      if (zs.length) {
+        const stripesInst = new THREE.InstancedMesh(
+          this._sharedGeos.stripeRainbow,
+          new THREE.MeshBasicMaterial({ color: 0xffffff }),
+          zs.length
         );
-        stripe.position.set(0, 0.11, z);
-        bridgeGroup.add(stripe);
-        idx += 1;
+        const tmpCol = new THREE.Color();
+        zs.forEach((z, idx) => {
+          dummy.position.set(0, 0.11, z);
+          dummy.updateMatrix();
+          stripesInst.setMatrixAt(idx, dummy.matrix);
+          tmpCol.setHex(rainbowColors[idx % rainbowColors.length]);
+          stripesInst.setColorAt(idx, tmpCol);
+        });
+        stripesInst.instanceMatrix.needsUpdate = true;
+        if (stripesInst.instanceColor) stripesInst.instanceColor.needsUpdate = true;
+        bridgeGroup.add(stripesInst);
       }
     }
 
+    // Freeze static bridge matrices for zero per-frame matrix CPU overhead
+    bridgeGroup.updateMatrixWorld(true);
+    bridgeGroup.traverse((o) => {
+      o.matrixAutoUpdate = false;
+    });
     this.walkableGroup.add(bridgeGroup);
 
     this._bridges.push({
@@ -1175,7 +1242,9 @@ export class HubWorld {
       ux,
       uz,
       halfLen: spanLen / 2,
-      halfWidth: 1.55
+      halfWidth: 1.55,
+      group: bridgeGroup,
+      detailGroup
     });
   }
 
@@ -1679,7 +1748,7 @@ export class HubWorld {
 
         const padColor = new THREE.Color(meta.color || '#6366f1').getHex();
         const pad = new THREE.Mesh(
-          new THREE.CylinderGeometry(1.3, 1.48, 0.26, 20),
+          this._sharedGeos.stationPad,
           new THREE.MeshStandardMaterial({
             color: 0x1e293b,
             emissive: padColor,
@@ -1704,15 +1773,13 @@ export class HubWorld {
           fg: '#ffffff',
           border: meta.color || '#fbbf24',
           subtext: `${meta.icon || '⭐'} ${meta.splitScreen ? '2P SPLIT-SCREEN' : meta.category.toUpperCase()}`,
-          themeStyle: islandId
+          themeStyle: islandId,
+          castShadow: false
         });
         sign.position.set(0, 2.65, 0);
         station.add(sign);
 
-        const hitMesh = new THREE.Mesh(
-          new THREE.CylinderGeometry(1.5, 1.5, 3.0, 12),
-          new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
-        );
+        const hitMesh = new THREE.Mesh(this._sharedGeos.stationHit, this._invisibleHitMat);
         hitMesh.position.y = 1.5;
         station.add(hitMesh);
 
@@ -1735,6 +1802,7 @@ export class HubWorld {
 
     this.worldContentGroup.add(this._portalsGroup);
     applyWorldCurveToObject(this.group);
+    this._freezeStaticHierarchy();
     if (this._matchedIds) {
       this.applyFilter(this._matchedIds);
     }
@@ -1756,7 +1824,7 @@ export class HubWorld {
         if (!obj.isMesh || !obj.material) return;
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
         for (const mat of mats) {
-          if (mat.opacity === 0) continue;
+          if (!mat.visible || mat.opacity === 0) continue;
           if (!mat.userData.__origSaved) {
             mat.userData.__origSaved = true;
             mat.userData.__origColor = mat.color ? mat.color.clone() : null;
@@ -1847,6 +1915,215 @@ export class HubWorld {
       });
       this._clickables.push(seaEntry);
     }
+  }
+
+  /**
+   * Freezes matrixAutoUpdate on static island platforms, rims, trees, houses, & pads
+   * so Three.js skips redundant per-frame matrix multiplications for ~1,000 static meshes.
+   */
+  _freezeStaticHierarchy() {
+    const dynamicRoots = new Set();
+    for (const item of this._animatedProps) dynamicRoots.add(item.mesh);
+    for (const item of this._centerOrbs) dynamicRoots.add(item.orb);
+    for (const island of this._islandsById.values()) {
+      if (island.sign) dynamicRoots.add(island.sign);
+    }
+    for (const fl of this._hanukkahFlames) dynamicRoots.add(fl);
+    for (const sk of this._skeletons) dynamicRoots.add(sk);
+    for (const st of this._stations) {
+      dynamicRoots.add(st.station);
+      if (st.sign) dynamicRoots.add(st.sign);
+    }
+
+    const isInsideDynamic = (obj) => {
+      let cur = obj;
+      while (cur) {
+        if (dynamicRoots.has(cur)) return true;
+        cur = cur.parent;
+      }
+      return false;
+    };
+
+    for (const island of this._islandsById.values()) {
+      island.group.updateMatrixWorld(true);
+      island.group.traverse((obj) => {
+        if (obj === island.group) return;
+        if (!isInsideDynamic(obj)) {
+          obj.matrixAutoUpdate = false;
+        }
+      });
+    }
+  }
+
+  /**
+   * Multi-stage Frustum + Curved-Ocean Horizon + Software Depth Occlusion Culling
+   * plus distance-based shadow LOD for all islands, bridges, stations, and NPCs!
+   */
+  _applyOcclusionCulling() {
+    const culler = this.culler;
+    culler.beginFrame(this.engine.camera);
+
+    const px = this.playerPos.x;
+    const pz = this.playerPos.z;
+    const camX = this.engine.camera.position.x;
+    const camZ = this.engine.camera.position.z;
+
+    // 1. Sort islands front-to-back from camera so near islands occlude objects behind them
+    const islands = Array.from(this._islandsById.values());
+    islands.sort((a, b) => {
+      const da = (a.x - camX) ** 2 + (a.z - camZ) ** 2;
+      const db = (b.x - camX) ** 2 + (b.z - camZ) ** 2;
+      return da - db;
+    });
+
+    const visibleIslandIds = new Set();
+    let visIslands = 0;
+    for (const isl of islands) {
+      const distPlayer = Math.hypot(isl.x - px, isl.z - pz);
+      const isCurrent = distPlayer < isl.radius + 14;
+      const vis =
+        isCurrent ||
+        culler.isBoxVisible(isl.x, isl.snowGlobe ? isl.radius * 0.45 : 2.5, isl.z, isl.radius + 1.2, isl.snowGlobe ? isl.radius * 0.65 : 4.2, isl.radius + 1.2);
+      isl.group.visible = vis;
+      if (vis) {
+        visIslands += 1;
+        visibleIslandIds.add(isl.id);
+        // Island fine-decor LOD: keep distant islands' platform, snow-globe, & sign while culling tiny sub-props past ~50u
+        if (isl.decorGroup) {
+          isl.decorGroup.visible = distPlayer < isl.radius + 46;
+        }
+        // Shadow LOD on islands outside the directional shadow frustum (~20 units around player)
+        const wantIslandShadow = distPlayer < isl.radius + 14;
+        if (isl._shadowOn !== wantIslandShadow) {
+          isl._shadowOn = wantIslandShadow;
+          isl.group.traverse((o) => {
+            if (o.isMesh && o.userData.__origCastShadow === undefined) {
+              o.userData.__origCastShadow = o.castShadow;
+            }
+            if (o.isMesh && o.userData.__origCastShadow) {
+              o.castShadow = wantIslandShadow;
+            }
+          });
+        }
+        // Rasterize the solid opaque rock/platform core of visible islands into the occlusion buffer
+        if (distPlayer > isl.radius + 3.0) {
+          culler.rasterizeOccluder(isl.x, -0.5, isl.z, isl.radius * 0.88, 1.55, isl.radius * 0.88);
+        }
+      }
+    }
+
+    // 2. Cull bridges against frustum, horizon, and occlusion buffer (2 tight half-segments for diagonal bridges) + far post/cap LOD
+    let visBridges = 0;
+    for (const br of this._bridges) {
+      if (!br.group) continue;
+      const qLen = br.halfLen * 0.5;
+      const rx = Math.abs(br.ux * qLen) + br.halfWidth + 0.65;
+      const rz = Math.abs(br.uz * qLen) + br.halfWidth + 0.65;
+      const vis =
+        culler.isBoxVisible(br.midX - br.ux * qLen, 0.4, br.midZ - br.uz * qLen, rx, 1.35, rz) ||
+        culler.isBoxVisible(br.midX + br.ux * qLen, 0.4, br.midZ + br.uz * qLen, rx, 1.35, rz);
+      br.group.visible = vis;
+      if (vis) {
+        visBridges += 1;
+        if (br.detailGroup) {
+          const distB = Math.hypot(br.midX - px, br.midZ - pz);
+          br.detailGroup.visible = distB < 48;
+        }
+      }
+    }
+
+    // 3. Cull game stations + detail LOD (hide tiny multi-mesh props on far islands > 34u away, & skip far shadows!)
+    let visStations = 0;
+    for (const st of this._stations) {
+      if (!visibleIslandIds.has(st.islandId)) {
+        st.station.visible = false;
+        continue;
+      }
+      const distP = Math.hypot(st.wx - px, st.wz - pz);
+      const vis = distP < 16 || culler.isBoxVisible(st.wx, 1.6, st.wz, 1.6, 1.8, 1.6);
+      st.station.visible = vis;
+      if (vis) {
+        visStations += 1;
+        if (st.prop) st.prop.visible = distP < 34;
+        // Shadow LOD: only cast shadows within the active directional shadow frustum (~20 units)
+        const wantShadow = distP < 20;
+        if (st._shadowOn !== wantShadow) {
+          st._shadowOn = wantShadow;
+          st.station.traverse((o) => {
+            if (o.isMesh && o.userData.__origCastShadow === undefined) {
+              o.userData.__origCastShadow = o.castShadow;
+            }
+            if (o.isMesh && o.userData.__origCastShadow) {
+              o.castShadow = wantShadow;
+            }
+          });
+        }
+      }
+    }
+
+    // 4. Cull NPCs + shadow LOD
+    let visNPCs = 0;
+    for (const npc of this._npcs) {
+      if (!visibleIslandIds.has(npc.islandId)) {
+        npc.mesh.visible = false;
+        continue;
+      }
+      const distP = Math.hypot(npc.x - px, npc.z - pz);
+      const vis = distP < 18 || culler.isBoxVisible(npc.x, 1.1, npc.z, 0.9, 1.2, 0.9);
+      npc.mesh.visible = vis;
+      if (vis) {
+        visNPCs += 1;
+        const wantShadow = distP < 20;
+        if (npc._shadowOn !== wantShadow) {
+          npc._shadowOn = wantShadow;
+          npc.mesh.traverse((o) => {
+            if (o.isMesh && o.userData.__origCastShadow === undefined) {
+              o.userData.__origCastShadow = o.castShadow;
+            }
+            if (o.isMesh && o.userData.__origCastShadow) {
+              o.castShadow = wantShadow;
+            }
+          });
+        }
+      }
+    }
+
+    // 5. Cull Appa when Republic City is culled + shadow LOD
+    if (this._bison) {
+      const bisonVis = visibleIslandIds.has('avatar');
+      this._bison.visible = bisonVis;
+      if (bisonVis) {
+        const dBison = Math.hypot(this._bison.position.x - px, this._bison.position.z - pz);
+        const wantShadow = dBison < 26;
+        if (this._bison._shadowOn !== wantShadow) {
+          this._bison._shadowOn = wantShadow;
+          this._bison.traverse((o) => {
+            if (o.isMesh && o.userData.__origCastShadow === undefined) {
+              o.userData.__origCastShadow = o.castShadow;
+            }
+            if (o.isMesh && o.userData.__origCastShadow) {
+              o.castShadow = wantShadow;
+            }
+          });
+        }
+      }
+    }
+
+    this._cullStats.visibleIslands = visIslands;
+    this._cullStats.totalIslands = islands.length;
+    this._cullStats.visibleBridges = visBridges;
+    this._cullStats.totalBridges = this._bridges.length;
+    this._cullStats.visibleStations = visStations;
+    this._cullStats.totalStations = this._stations.length;
+    this._cullStats.visibleNPCs = visNPCs;
+    this._cullStats.totalNPCs = this._npcs.length;
+  }
+
+  getCullingStats() {
+    return {
+      ...this._cullStats,
+      ...this.culler.stats
+    };
   }
 
   _interactWithNPC(npc) {
@@ -2149,6 +2426,17 @@ export class HubWorld {
 
   _updateAtmosphere(immediate = false) {
     const { primaryId, weights } = this._computeBlendedAtmosphere(this.playerPos.x, this.playerPos.z);
+    const atmoKey = `${primaryId}:${weights.map((w) => `${w.id}=${w.weight.toFixed(2)}`).join(',')}`;
+    if (!immediate && atmoKey === this._lastAtmoKey) {
+      if (this.seaUniforms && this.engine._envCurrent && this.engine._envDirty) {
+        this.seaUniforms.uSeaColor.value.copy(this.engine._envCurrent.seaColor);
+        this.seaUniforms.uSeaEmissive.value.copy(this.engine._envCurrent.seaEmissive);
+        this.seaUniforms.uFogColor.value.copy(this.engine._envCurrent.fogColor);
+        this.seaUniforms.uSunColor.value.copy(this.engine._envCurrent.sunColor);
+      }
+      return;
+    }
+    this._lastAtmoKey = atmoKey;
     this.currentIslandId = primaryId;
     this._lastAtmoWeights = weights;
     const blended = blendAtmospheres(weights);
@@ -2411,17 +2699,21 @@ export class HubWorld {
     }
 
     for (const item of this._animatedProps) {
+      if (!item.mesh.parent?.visible || !item.mesh.parent?.parent?.visible) continue;
       item.mesh.position.y = item.baseY + Math.sin(elapsed * 2.2) * item.bobAmp;
       item.mesh.rotation.y = elapsed * item.spinSpeed;
     }
 
-    for (const item of this._centerOrbs) {
-      const a = elapsed * 0.9 + item.angleOffset;
-      item.orb.position.set(Math.cos(a) * 1.6, 1.55 + Math.sin(elapsed * 2 + a) * 0.2, Math.sin(a) * 1.6);
-      item.orb.rotation.y = elapsed * 1.5;
+    const centerIsl = this._islandsById.get('center');
+    if (centerIsl?.group.visible && centerIsl?.decorGroup?.visible) {
+      for (const item of this._centerOrbs) {
+        const a = elapsed * 0.9 + item.angleOffset;
+        item.orb.position.set(Math.cos(a) * 1.6, 1.55 + Math.sin(elapsed * 2 + a) * 0.2, Math.sin(a) * 1.6);
+        item.orb.rotation.y = elapsed * 1.5;
+      }
     }
 
-    if (this._bison) {
+    if (this._bison && this._bison.visible) {
       const avatarIsland = this._islandsById.get('avatar');
       const ax = avatarIsland ? avatarIsland.x : -32;
       const az = avatarIsland ? avatarIsland.z : 22;
@@ -2436,6 +2728,7 @@ export class HubWorld {
     this._updateNPCs(dt, elapsed);
 
     for (const sk of this._skeletons) {
+      if (!sk.parent?.visible) continue;
       if (sk.userData.leftArm && sk.userData.rightArm) {
         sk.userData.leftArm.rotation.z = 0.55 + Math.sin(elapsed * 2.8) * 0.32;
         sk.userData.rightArm.rotation.z = -0.55 - Math.sin(elapsed * 2.8) * 0.32;
@@ -2443,6 +2736,7 @@ export class HubWorld {
     }
 
     for (const c of this._cruisers) {
+      if (!c.parent?.visible) continue;
       const redOn = Math.sin(elapsed * 4.5) > 0;
       if (c.userData.redLight && c.userData.blueLight) {
         c.userData.redLight.emissiveIntensity = redOn ? 1.5 : 0.2;
@@ -2450,13 +2744,17 @@ export class HubWorld {
       }
     }
 
+    // Run multi-stage Frustum + Curved-Horizon + Software Occlusion Culling every frame!
+    this._applyOcclusionCulling();
+
     for (const island of this._islandsById.values()) {
-      if (island.sign) {
+      if (island.group.visible && island.sign) {
         island.sign.lookAt(this.engine.camera.position);
       }
     }
 
     this._stations.forEach((st, idx) => {
+      if (!st.station.visible) return;
       if (!st.isFilteredOut) {
         st.sign.position.y = 2.65 + Math.sin(elapsed * 2 + idx) * 0.08;
       }

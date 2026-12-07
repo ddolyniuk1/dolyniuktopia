@@ -636,7 +636,8 @@ export const MeshFactory = {
       subtext = '',
       themeStyle = null,
       metalness = 0.15,
-      roughness = 0.45
+      roughness = 0.45,
+      castShadow = true
     } = {}
   ) {
     const group = new THREE.Group();
@@ -659,9 +660,19 @@ export const MeshFactory = {
       metalness: metalness * 0.3,
       roughness: roughness * 0.85
     });
-    const geo = new THREE.BoxGeometry(width, height, depth);
-    const mesh = new THREE.Mesh(geo, [sideMat, sideMat, sideMat, sideMat, faceMat, faceMat]);
-    mesh.castShadow = true;
+    // Pool 2-group BoxGeometry (sides=0..23, front+back=24..35) -> cuts draw calls from 6 down to 2 per tile/sign!
+    if (!this._tileGeoCache) this._tileGeoCache = new Map();
+    const gKey = `${width.toFixed(3)}x${height.toFixed(3)}x${depth.toFixed(3)}`;
+    let geo = this._tileGeoCache.get(gKey);
+    if (!geo) {
+      geo = new THREE.BoxGeometry(width, height, depth);
+      geo.clearGroups();
+      geo.addGroup(0, 24, 0);
+      geo.addGroup(24, 12, 1);
+      this._tileGeoCache.set(gKey, geo);
+    }
+    const mesh = new THREE.Mesh(geo, [sideMat, faceMat]);
+    mesh.castShadow = castShadow;
     mesh.receiveShadow = true;
     group.add(mesh);
     return group;
@@ -2701,17 +2712,46 @@ export const MeshFactory = {
     return tex;
   },
 
-  createVoxelBlock(kind = 'grass', { size = 1.0 } = {}) {
+  _getVoxelBoxGeo(size = 1.0, isGrass = false) {
+    if (!this._voxelGeoCache) this._voxelGeoCache = new Map();
+    const key = `${Number(size).toFixed(3)}:${isGrass ? 'grass' : 'std'}`;
+    if (this._voxelGeoCache.has(key)) return this._voxelGeoCache.get(key);
     const geo = new THREE.BoxGeometry(size, size, size);
+    if (isGrass && geo.index) {
+      // Reorder the 36 BoxGeometry indices into 3 contiguous groups (4 sides, top, bottom) -> 3 calls instead of 6!
+      const src = geo.index.array;
+      const reordered = new src.constructor(36);
+      // +X (0..5), -X (6..11), +Z (24..29), -Z (30..35) -> materialIndex 0 (sides)
+      reordered.set(src.subarray(0, 12), 0);
+      reordered.set(src.subarray(24, 36), 12);
+      // +Y (12..17) -> materialIndex 1 (top)
+      reordered.set(src.subarray(12, 18), 24);
+      // -Y (18..23) -> materialIndex 2 (bottom)
+      reordered.set(src.subarray(18, 24), 30);
+      geo.setIndex(new THREE.BufferAttribute(reordered, 1));
+      geo.clearGroups();
+      geo.addGroup(0, 24, 0);
+      geo.addGroup(24, 6, 1);
+      geo.addGroup(30, 6, 2);
+    } else {
+      geo.clearGroups();
+    }
+    this._voxelGeoCache.set(key, geo);
+    return geo;
+  },
+
+  createVoxelBlock(kind = 'grass', { size = 1.0 } = {}) {
     if (kind === 'grass') {
+      const geo = this._getVoxelBoxGeo(size, true);
       const topMat = new THREE.MeshStandardMaterial({ map: this._getVoxelTexture('grass_top'), roughness: 0.78 });
       const sideMat = new THREE.MeshStandardMaterial({ map: this._getVoxelTexture('grass_side'), roughness: 0.82 });
       const botMat = new THREE.MeshStandardMaterial({ map: this._getVoxelTexture('dirt'), roughness: 0.88 });
-      const m = new THREE.Mesh(geo, [sideMat, sideMat, topMat, botMat, sideMat, sideMat]);
+      const m = new THREE.Mesh(geo, [sideMat, topMat, botMat]);
       m.castShadow = true;
       m.receiveShadow = true;
       return m;
     }
+    const geo = this._getVoxelBoxGeo(size, false);
     const isGlass = kind === 'glass';
     const mat = new THREE.MeshStandardMaterial({
       map: this._getVoxelTexture(kind),
@@ -2728,22 +2768,41 @@ export const MeshFactory = {
 
   createVoxelTree({ scale = 1 } = {}) {
     const group = new THREE.Group();
+    const blockGeo = this._getVoxelBoxGeo(0.72, false);
+    const woodMat = new THREE.MeshStandardMaterial({ map: this._getVoxelTexture('wood'), roughness: 0.78 });
+    const leafMat = new THREE.MeshStandardMaterial({ map: this._getVoxelTexture('leaves'), roughness: 0.78 });
+
+    // Batch all 3 trunk voxels into 1 InstancedMesh & all 14 leaf voxels into 1 InstancedMesh (17 -> 2 draw calls!)
+    const dummy = new THREE.Object3D();
+    const trunkInst = new THREE.InstancedMesh(blockGeo, woodMat, 3);
+    trunkInst.castShadow = true;
+    trunkInst.receiveShadow = true;
     for (let y = 0; y < 3; y++) {
-      const trunk = this.createVoxelBlock('wood', { size: 0.72 });
-      trunk.position.y = 0.36 + y * 0.72;
-      group.add(trunk);
+      dummy.position.set(0, 0.36 + y * 0.72, 0);
+      dummy.updateMatrix();
+      trunkInst.setMatrixAt(y, dummy.matrix);
     }
+    trunkInst.instanceMatrix.needsUpdate = true;
+    group.add(trunkInst);
+
     const leafCoords = [
       [-1, 3, -1], [0, 3, -1], [1, 3, -1],
       [-1, 3, 0], [0, 3, 0], [1, 3, 0],
       [-1, 3, 1], [0, 3, 1], [1, 3, 1],
       [-1, 4, 0], [1, 4, 0], [0, 4, -1], [0, 4, 1], [0, 4, 0]
     ];
-    for (const [lx, ly, lz] of leafCoords) {
-      const lf = this.createVoxelBlock('leaves', { size: 0.72 });
-      lf.position.set(lx * 0.72, 0.36 + ly * 0.72, lz * 0.72);
-      group.add(lf);
+    const leafInst = new THREE.InstancedMesh(blockGeo, leafMat, leafCoords.length);
+    leafInst.castShadow = true;
+    leafInst.receiveShadow = true;
+    for (let i = 0; i < leafCoords.length; i++) {
+      const [lx, ly, lz] = leafCoords[i];
+      dummy.position.set(lx * 0.72, 0.36 + ly * 0.72, lz * 0.72);
+      dummy.updateMatrix();
+      leafInst.setMatrixAt(i, dummy.matrix);
     }
+    leafInst.instanceMatrix.needsUpdate = true;
+    group.add(leafInst);
+
     group.scale.setScalar(scale);
     return group;
   },
