@@ -41,12 +41,20 @@ export const BUILTIN_GAMES = [
     load: () => import('./MinecraftRedstoneGame.js').then((m) => m.MinecraftRedstoneGame)
   },
   {
+    meta: {"id":"minecraft-world-builder","title":"Minecraft World Builder","subtitle":"Build anything with blocks & working Redstone on a massive curved world — save, export & import!","category":"physics","skills":["building","creativity","circuits","spatial-reasoning"],"themes":["minecraft","voxel","building","redstone"],"icon":"🌍","color":"#16a34a","rounds":1,"sticker":{"id":"sticker-world-architect","name":"World Builder Architect","emoji":"🌍"}},
+    load: () => import('./MinecraftWorldBuilderGame.js').then((m) => m.MinecraftWorldBuilderGame)
+  },
+  {
     meta: {"id":"circuit-wire-builder","title":"Circuit Board Lab","subtitle":"Rotate golden copper traces & flip switches on a 3D PCB to light the LEDs!","category":"physics","skills":["circuits","logic","spatial-reasoning","engineering"],"themes":["circuit","coding","puzzles"],"icon":"⚡","color":"#10b981","rounds":5,"sticker":{"id":"sticker-circuit-engineer","name":"Circuit Board Engineer","emoji":"⚡"}},
     load: () => import('./CircuitWireBuilderGame.js').then((m) => m.CircuitWireBuilderGame)
   },
   {
     meta: {"id":"circuit-code-bot","title":"Code-Bot Programmer","subtitle":"Write step-by-step code commands & loops to guide Code-Bot to the goal!","category":"physics","skills":["coding","sequencing","loops","logic"],"themes":["circuit","coding","programming"],"icon":"🤖","color":"#06b6d4","rounds":5,"sticker":{"id":"sticker-code-programmer","name":"Junior Code Programmer","emoji":"🤖"}},
     load: () => import('./CodeBotLabGame.js').then((m) => m.CodeBotLabGame)
+  },
+  {
+    meta: {"id":"circuit-tron-cycles","title":"Tron Number Cycles","subtitle":"Grab powerups to grow your number — bigger numbers smash smaller trails & defeat AI cycles!","category":"math","skills":["number-comparison","addition","strategy","logic"],"themes":["circuit","coding","math"],"icon":"🏍️","color":"#0ea5e9","rounds":3,"sticker":{"id":"sticker-tron-champion","name":"Neon Grid Champion","emoji":"🏍️"}},
+    load: () => import('./CircuitTronGame.js').then((m) => m.CircuitTronGame)
   },
   {
     meta: {"id":"george-banana-share","title":"Banana Fair Share","subtitle":"Share bananas equally so every friend gets the exact same amount!","category":"math","skills":["fair-sharing","division","equal-groups"],"themes":["george","bananas"],"icon":"🍌","color":"#eab308","rounds":5,"sticker":{"id":"sticker-george-bananas","name":"Banana Sharer","emoji":"🍌"}},

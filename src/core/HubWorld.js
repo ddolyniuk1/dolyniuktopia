@@ -191,13 +191,15 @@ const ISLAND_GAME_ASSIGNMENTS = {
   // Hanukkah Snow Globe Isle (2)
   'hanukkah-menorah-math': 'hanukkah',
   'hanukkah-dreidel-spin': 'hanukkah',
-  // Minecraft Town (3)
+  // Minecraft Town (4)
   'minecraft-voxel-builder': 'minecraft',
   'minecraft-block-puzzle': 'minecraft',
   'minecraft-redstone-lab': 'minecraft',
-  // Circuit & Code Isle (2)
+  'minecraft-world-builder': 'minecraft',
+  // Circuit & Code Isle (3)
   'circuit-wire-builder': 'circuit',
-  'circuit-code-bot': 'circuit'
+  'circuit-code-bot': 'circuit',
+  'circuit-tron-cycles': 'circuit'
 };
 
 /** Converts a CanvasTexture into a darkened desaturated CanvasTexture (cached for fast 3D filter toggling). */
@@ -2012,6 +2014,21 @@ export class HubWorld {
         g.add(lamp, lever, torch);
         return g;
       }
+      case 'minecraft-world-builder': {
+        const g = new THREE.Group();
+        const b1 = MeshFactory.createVoxelBlock('grass', { size: 0.56 });
+        b1.position.set(-0.34, 0.28, 0.12);
+        const b2 = MeshFactory.createVoxelBlock('grass', { size: 0.56 });
+        b2.position.set(0.24, 0.28, 0.12);
+        const b3 = MeshFactory.createVoxelBlock('brick', { size: 0.54 });
+        b3.position.set(-0.34, 0.82, 0.12);
+        const b4 = MeshFactory.createVoxelBlock('diamond', { size: 0.48 });
+        b4.position.set(0.24, 0.8, 0.12);
+        const lamp = MeshFactory.createRedstoneLamp({ scale: 0.54, lit: true });
+        lamp.position.set(-0.34, 1.08, 0.12);
+        g.add(b1, b2, b3, b4, lamp);
+        return g;
+      }
       case 'circuit-wire-builder': {
         const g = new THREE.Group();
         const chip = MeshFactory.createMicrochip({ scale: 0.66, glowColor: 0xfbbf24 });
@@ -2023,6 +2040,29 @@ export class HubWorld {
       }
       case 'circuit-code-bot':
         return MeshFactory.createCodeBot({ scale: 0.88, accentColor: 0x38bdf8 });
+      case 'circuit-tron-cycles': {
+        const g = new THREE.Group();
+        const hull = new THREE.Mesh(
+          new THREE.BoxGeometry(0.46, 0.34, 1.15),
+          new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.25, metalness: 0.65 })
+        );
+        hull.position.y = 0.34;
+        const neonMat = new THREE.MeshStandardMaterial({
+          color: 0x38bdf8,
+          emissive: 0x0ea5e9,
+          emissiveIntensity: 1.0
+        });
+        const canopy = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.24, 0.56), neonMat);
+        canopy.position.set(0, 0.58, 0);
+        const trail = new THREE.Mesh(
+          new THREE.BoxGeometry(0.18, 0.42, 0.85),
+          new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.9, transparent: true, opacity: 0.78 })
+        );
+        trail.position.set(0, 0.28, -0.82);
+        g.add(hull, canopy, trail);
+        g.rotation.y = Math.PI / 4;
+        return g;
+      }
       default: {
         const t = MeshFactory.createBlockTile(meta.icon || '⭐', {
           width: 1.4,

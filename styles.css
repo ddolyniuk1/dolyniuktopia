@@ -1518,3 +1518,190 @@ body {
     bottom: max(40px, calc(env(safe-area-inset-bottom) + 34px));
   }
 }
+
+/* ===================== MINECRAFT WORLD BUILDER SANDBOX UI ===================== */
+
+.wb-dock {
+  position: fixed;
+  left: 50%;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(96vw, 1020px);
+  z-index: 30;
+  background: rgba(15, 23, 42, 0.88);
+  border: 2px solid #4ade80;
+  border-radius: 20px;
+  padding: 8px 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(8px);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  pointer-events: auto;
+}
+
+.wb-top-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.wb-mode-group,
+.wb-cam-group,
+.wb-io-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.wb-btn {
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  background: rgba(30, 41, 59, 0.92);
+  color: #f8fafc;
+  font-family: inherit;
+  font-weight: 800;
+  font-size: 0.84rem;
+  padding: 5px 10px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+.wb-btn:hover {
+  transform: translateY(-1px);
+  border-color: #fde047;
+}
+
+.wb-btn.active {
+  background: linear-gradient(135deg, #16a34a, #15803d);
+  border-color: #86efac;
+  color: #ffffff;
+}
+
+.wb-btn.wb-save {
+  background: linear-gradient(135deg, #0284c7, #0369a1);
+  border-color: #7dd3fc;
+}
+
+.wb-btn.wb-io-open {
+  background: linear-gradient(135deg, #7c3aed, #6d28d9);
+  border-color: #c4b5fd;
+}
+
+.wb-btn.wb-clear {
+  background: linear-gradient(135deg, #b91c1c, #991b1b);
+  border-color: #fca5a5;
+}
+
+.wb-palette-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 2px 4px;
+  scrollbar-width: thin;
+}
+
+.wb-swatch {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 64px;
+  padding: 5px 7px;
+  border-radius: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  background: linear-gradient(160deg, var(--swatch-color, #334155), #0f172a);
+  color: #ffffff;
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.wb-swatch.is-redstone {
+  border-color: rgba(248, 113, 113, 0.55);
+}
+
+.wb-swatch.active {
+  border-color: #fde047;
+  box-shadow: 0 0 0 2px rgba(253, 224, 71, 0.55);
+  transform: translateY(-2px) scale(1.04);
+}
+
+.wb-swatch-icon {
+  font-size: 1.25rem;
+  line-height: 1.1;
+}
+
+.wb-swatch-name {
+  font-size: 0.68rem;
+  font-weight: 800;
+  white-space: nowrap;
+  margin-top: 2px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+.wb-io-modal {
+  max-width: 560px;
+  width: min(92vw, 560px);
+}
+
+.wb-io-desc {
+  margin: 0 0 12px;
+  color: #cbd5e1;
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+
+.wb-io-actions,
+.wb-io-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.wb-io-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 14px;
+  border: 2px solid rgba(148, 163, 184, 0.4);
+  background: rgba(2, 6, 23, 0.85);
+  color: #e2e8f0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+  padding: 10px;
+  margin-bottom: 10px;
+  resize: vertical;
+}
+
+.wb-upload-label {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+@media (max-width: 720px) {
+  .wb-dock {
+    width: 97vw;
+    padding: 6px 7px;
+    border-radius: 16px;
+  }
+  .wb-btn {
+    font-size: 0.75rem;
+    padding: 4px 7px;
+  }
+  .wb-swatch {
+    min-width: 54px;
+    padding: 4px 5px;
+  }
+  .wb-swatch-name {
+    font-size: 0.62rem;
+  }
+}
