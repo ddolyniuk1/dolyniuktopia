@@ -266,11 +266,40 @@ export const ISLAND_ATMOSPHERES = {
     rimColor: 0x4ade80,
     rimIntensity: 0.5,
     exposure: 1.14
+  },
+  circuit: {
+    id: 'circuit',
+    label: 'Circuit & Code Neon Lab',
+    weather: 'none',
+    skyTop: 0x041a24,
+    skyHorizon: 0x0d5454,
+    skyBottom: 0x062426,
+    fogColor: 0x0a4042,
+    fogDensity: 0.0105,
+    seaColor: 0x052c36,
+    seaEmissive: 0x0a4d4c,
+    moonColor: 0xa7f3d0,
+    sunColor: 0x34d399,
+    sunStrength: 0.42,
+    auroraColor: 0x34d399,
+    auroraStrength: 0.34,
+    starOpacity: 0.46,
+    hemiSky: 0xa7f3d0,
+    hemiGround: 0x064e3b,
+    hemiIntensity: 1.16,
+    dirColor: 0xfef9c3,
+    dirIntensity: 1.62,
+    rimColor: 0x38bdf8,
+    rimIntensity: 0.65,
+    exposure: 1.14
   }
 };
 
 export function inferAtmosphereId(themes = []) {
-  if (themes.includes('minecraft') || themes.includes('voxel') || themes.includes('building')) return 'minecraft';
+  if (themes.includes('minecraft') || themes.includes('voxel') || themes.includes('building') || themes.includes('redstone')) {
+    return 'minecraft';
+  }
+  if (themes.includes('circuit') || themes.includes('coding') || themes.includes('programming')) return 'circuit';
   if (themes.includes('hanukkah') || themes.includes('menorah') || themes.includes('dreidel')) return 'hanukkah';
   if (themes.includes('physics') || themes.includes('puzzles')) return 'physics';
   if (themes.includes('christmas') || themes.includes('gingerbread') || themes.includes('hot-chocolate')) {

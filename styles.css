@@ -443,6 +443,17 @@ body {
   background-clip: text;
 }
 
+.game-card[data-theme='circuit'] {
+  background: radial-gradient(circle at top right, rgba(251, 191, 36, 0.24), transparent 52%),
+              linear-gradient(160deg, #065f46, #022c22);
+  border-color: #fbbf24;
+}
+.game-card[data-theme='circuit'] .game-card-title {
+  background: linear-gradient(180deg, #ffffff 0%, #a7f3d0 55%, #fde047 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
 .game-card[data-theme='police'] {
   background: radial-gradient(circle at top left, rgba(239, 68, 68, 0.25), transparent 45%),
               radial-gradient(circle at top right, rgba(56, 189, 248, 0.28), transparent 45%),
@@ -689,6 +700,20 @@ body {
 .game-hud[data-theme='minecraft'] .hud-prompt-card {
   background: linear-gradient(135deg, rgba(21, 128, 61, 0.94), rgba(69, 26, 3, 0.94));
   border-color: #4ade80;
+}
+
+.game-hud[data-theme='circuit'] .hud-center-meta {
+  background: linear-gradient(135deg, rgba(6, 95, 70, 0.95), rgba(2, 44, 34, 0.95));
+  border-color: #fbbf24;
+}
+.game-hud[data-theme='circuit'] .game-badge-title {
+  background: linear-gradient(180deg, #ffffff 0%, #a7f3d0 55%, #fde047 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.game-hud[data-theme='circuit'] .hud-prompt-card {
+  background: linear-gradient(135deg, rgba(6, 78, 59, 0.94), rgba(15, 23, 42, 0.94));
+  border-color: #34d399;
 }
 
 .game-hud[data-theme='police'] .hud-center-meta {

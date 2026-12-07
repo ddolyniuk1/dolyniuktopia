@@ -35,6 +35,9 @@ import { HanukkahMenorahGame } from './HanukkahMenorahGame.js';
 import { HanukkahDreidelGame } from './HanukkahDreidelGame.js';
 import { MinecraftVoxelBuilderGame } from './MinecraftVoxelBuilderGame.js';
 import { MinecraftBlockPuzzleGame } from './MinecraftBlockPuzzleGame.js';
+import { MinecraftRedstoneGame } from './MinecraftRedstoneGame.js';
+import { CircuitWireBuilderGame } from './CircuitWireBuilderGame.js';
+import { CodeBotLabGame } from './CodeBotLabGame.js';
 
 /**
  * Add new minigame classes here to register them everywhere automatically:
@@ -49,6 +52,9 @@ export const BUILTIN_GAMES = [
   HanukkahDreidelGame,
   MinecraftVoxelBuilderGame,
   MinecraftBlockPuzzleGame,
+  MinecraftRedstoneGame,
+  CircuitWireBuilderGame,
+  CodeBotLabGame,
   GeorgeBananaShareGame,
   GeorgeBananaShopGame,
   GeorgeClockTimeGame,

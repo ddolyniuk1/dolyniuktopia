@@ -8,14 +8,14 @@ import { ISLAND_ATMOSPHERES, inferAtmosphereId } from './Atmospheres.js';
 export function disposeObject3D(root) {
   if (!root) return;
   root.traverse((obj) => {
-    if (obj.geometry) {
+    if (obj.geometry && !obj.geometry.userData?.__shared) {
       obj.geometry.dispose();
     }
     if (obj.material) {
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
       for (const mat of mats) {
-        if (mat.map) mat.map.dispose();
-        if (mat.emissiveMap) mat.emissiveMap.dispose();
+        if (mat.map && !mat.map.userData?.__shared) mat.map.dispose();
+        if (mat.emissiveMap && !mat.emissiveMap.userData?.__shared) mat.emissiveMap.dispose();
         mat.dispose();
       }
     }
@@ -99,7 +99,7 @@ export class MiniGame {
 
     ctx.scene.add(this.group);
     const cam = this.getCameraView();
-    ctx.engine.setCameraView(cam.position, cam.lookAt);
+    ctx.engine.setCameraView(cam.position, cam.lookAt, true);
     const atmoId = inferAtmosphereId(this.meta.themes);
     const baseAtmo = ISLAND_ATMOSPHERES[atmoId] || ISLAND_ATMOSPHERES.center;
     const customEnv = this.getEnvironmentTheme() || {};

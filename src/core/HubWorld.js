@@ -110,6 +110,16 @@ const ISLAND_DEFS = [
     rimColor: 0x78350f,
     accent: 0x34d399,
     signTitle: 'MINECRAFT TOWN'
+  },
+  {
+    id: 'circuit',
+    name: 'Circuit & Code Isle',
+    baseX: -35,
+    baseZ: 56,
+    topColor: 0x065f46,
+    rimColor: 0xd97706,
+    accent: 0x34d399,
+    signTitle: 'CIRCUIT & CODE ISLE'
   }
 ];
 
@@ -131,7 +141,9 @@ const BRIDGE_DEFS = [
   { a: 'spooky', b: 'hanukkah', theme: 'hanukkah' },
   { a: 'avatar', b: 'hanukkah', theme: 'hanukkah' },
   { a: 'blocks', b: 'minecraft', theme: 'minecraft' },
-  { a: 'christmas', b: 'minecraft', theme: 'minecraft' }
+  { a: 'christmas', b: 'minecraft', theme: 'minecraft' },
+  { a: 'blocks', b: 'circuit', theme: 'circuit' },
+  { a: 'avatar', b: 'circuit', theme: 'circuit' }
 ];
 
 const ISLAND_GAME_ASSIGNMENTS = {
@@ -179,9 +191,13 @@ const ISLAND_GAME_ASSIGNMENTS = {
   // Hanukkah Snow Globe Isle (2)
   'hanukkah-menorah-math': 'hanukkah',
   'hanukkah-dreidel-spin': 'hanukkah',
-  // Minecraft Town (2)
+  // Minecraft Town (3)
   'minecraft-voxel-builder': 'minecraft',
-  'minecraft-block-puzzle': 'minecraft'
+  'minecraft-block-puzzle': 'minecraft',
+  'minecraft-redstone-lab': 'minecraft',
+  // Circuit & Code Isle (2)
+  'circuit-wire-builder': 'circuit',
+  'circuit-code-bot': 'circuit'
 };
 
 /** Converts a CanvasTexture into a darkened desaturated CanvasTexture (cached for fast 3D filter toggling). */
@@ -298,6 +314,9 @@ export class HubWorld {
     this._holdElapsed = 0;
     this._holdNdcX = 0;
     this._holdNdcY = 0;
+    this._lastSavedX = 0;
+    this._lastSavedZ = 1.6;
+    this._lastSaveTime = 0;
 
     // Animated shimmering ocean shader under the archipelago with Animal Crossing rolling-horizon curve
     this.seaUniforms = {
@@ -366,12 +385,99 @@ export class HubWorld {
 
     this._buildExplorer();
     this.rebuildPortals();
+    this._restoreLastPositionFromCookie();
+
+    // Save last position immediately if the user refreshes or closes the tab
+    this._onBeforeUnload = () => this.saveLastPosition(true);
+    this._onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') this.saveLastPosition(true);
+    };
+    window.addEventListener('beforeunload', this._onBeforeUnload);
+    document.addEventListener('visibilitychange', this._onVisibilityChange);
+  }
+
+  _readPositionCookie() {
+    try {
+      const cookies = document.cookie ? document.cookie.split(';') : [];
+      for (const part of cookies) {
+        const idx = part.indexOf('=');
+        if (idx === -1) continue;
+        const name = part.slice(0, idx).trim();
+        if (name === 'dolyniuktopia_last_pos') {
+          const raw = decodeURIComponent(part.slice(idx + 1).trim());
+          const parsed = JSON.parse(raw);
+          if (parsed && Number.isFinite(parsed.x) && Number.isFinite(parsed.z)) {
+            return parsed;
+          }
+        }
+      }
+    } catch {
+      // Ignore malformed cookie
+    }
+    return null;
+  }
+
+  saveLastPosition(force = false) {
+    const x = this.playerPos.x;
+    const z = this.playerPos.z;
+    const now = performance.now();
+    const moved = Math.hypot(x - this._lastSavedX, z - this._lastSavedZ);
+    if (!force && (moved < 0.35 || now - this._lastSaveTime < 600)) return;
+
+    this._lastSavedX = x;
+    this._lastSavedZ = z;
+    this._lastSaveTime = now;
+    try {
+      const payload = JSON.stringify({
+        x: Number(x.toFixed(2)),
+        z: Number(z.toFixed(2)),
+        facing: Number(this.playerFacing.toFixed(2)),
+        islandId: this.currentIslandId || 'center'
+      });
+      // Persist for 1 year with SameSite=Lax across the site
+      document.cookie = `dolyniuktopia_last_pos=${encodeURIComponent(payload)}; path=/; max-age=31536000; SameSite=Lax`;
+    } catch {
+      // Ignore restricted cookie contexts
+    }
+  }
+
+  _restoreLastPositionFromCookie() {
+    const saved = this._readPositionCookie();
+    if (!saved) return;
+
+    let rx = saved.x;
+    let rz = saved.z;
+    if (!this._isWalkable(rx, rz)) {
+      const fallbackIsl = saved.islandId ? this._islandsById.get(saved.islandId) : null;
+      if (fallbackIsl) {
+        rx = fallbackIsl.x;
+        rz = fallbackIsl.z + 1.6;
+      } else {
+        return;
+      }
+    }
+
+    this.playerPos.set(rx, 0, rz);
+    if (Number.isFinite(saved.facing)) {
+      this.playerFacing = saved.facing;
+    }
+    this._lastSavedX = rx;
+    this._lastSavedZ = rz;
+    if (this.explorer) {
+      this.explorer.position.set(rx, 0.08, rz);
+      if (this.explorer.userData?.rig) {
+        this.explorer.userData.rig.rotation.y = this.playerFacing;
+      }
+    }
   }
 
   _assignIslandId(meta) {
     if (ISLAND_GAME_ASSIGNMENTS[meta.id]) return ISLAND_GAME_ASSIGNMENTS[meta.id];
     const themes = meta.themes || [];
-    if (themes.includes('minecraft') || themes.includes('voxel') || themes.includes('building')) return 'minecraft';
+    if (themes.includes('minecraft') || themes.includes('voxel') || themes.includes('building') || themes.includes('redstone')) {
+      return 'minecraft';
+    }
+    if (themes.includes('circuit') || themes.includes('coding') || themes.includes('programming')) return 'circuit';
     if (themes.includes('hanukkah') || themes.includes('menorah') || themes.includes('dreidel')) return 'hanukkah';
     if (themes.includes('physics') || themes.includes('puzzles')) return 'physics';
     if (themes.includes('george') || themes.includes('bananas')) return 'george';
@@ -463,6 +569,10 @@ export class HubWorld {
       } else if (def.id === 'minecraft') {
         const minZ = Math.max(54, 22 * verticalScale + radii.christmas + radii.minecraft + 10.5);
         x = Math.max(34, radii.blocks + radii.minecraft + 12.0);
+        z = Math.max(z, minZ);
+      } else if (def.id === 'circuit') {
+        const minZ = Math.max(54, 22 * verticalScale + radii.avatar + radii.circuit + 10.5);
+        x = -Math.max(34, radii.blocks + radii.circuit + 12.0);
         z = Math.max(z, minZ);
       } else if (def.id !== 'center') {
         const minRadialDist = centerR + radii[def.id] + 10.5;
@@ -783,6 +893,57 @@ export class HubWorld {
       const emerald = MeshFactory.createVoxelBlock('emerald', { size: 0.85 });
       emerald.position.set(2.4, 1.37, 1.5);
       g.add(emerald);
+      const redstoneOre = MeshFactory.createVoxelBlock('redstone_ore', { size: 0.85 });
+      redstoneOre.position.set(-2.3, 1.44, 1.4);
+      g.add(redstoneOre);
+    } else if (island.id === 'circuit') {
+      // Giant 3D PCB Circuit Board & Programming Landmarks!
+      const cpu = MeshFactory.createMicrochip({ scale: 1.55, glowColor: 0x34d399 });
+      cpu.position.set(0, 0.08, -0.3);
+      g.add(cpu);
+
+      // Radiating golden copper PCB traces batched into 1 InstancedMesh!
+      const traceMat = new THREE.MeshStandardMaterial({
+        color: 0xfbbf24,
+        emissive: 0xd97706,
+        emissiveIntensity: 0.35,
+        metalness: 0.78,
+        roughness: 0.25
+      });
+      const traceGeo = new THREE.BoxGeometry(0.28, 0.05, r * 0.56);
+      const tracesInst = new THREE.InstancedMesh(traceGeo, traceMat, 4);
+      const td = new THREE.Object3D();
+      const ledColors = [0x38bdf8, 0x4ade80, 0xfacc15, 0xf472b6];
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+        td.position.set(Math.cos(a) * (r * 0.36), 0.11, -0.3 + Math.sin(a) * (r * 0.36));
+        td.rotation.set(0, -a + Math.PI / 2, 0);
+        td.updateMatrix();
+        tracesInst.setMatrixAt(i, td.matrix);
+
+        // Glowing 3D LED mounted at the tip of each copper trace
+        const led = MeshFactory.createCircuitLED({ color: ledColors[i], lit: true, scale: 1.05 });
+        led.position.set(Math.cos(a) * (r * 0.64), 0.08, -0.3 + Math.sin(a) * (r * 0.64));
+        g.add(led);
+      }
+      tracesInst.instanceMatrix.needsUpdate = true;
+      g.add(tracesInst);
+
+      // Floating spinning binary code cube above the CPU!
+      const codeCube = MeshFactory.createBlockTile('01\n{ }', {
+        width: 1.35,
+        height: 1.35,
+        depth: 1.35,
+        color: 0x065f46,
+        bg: '#022c22',
+        fg: '#a7f3d0',
+        border: '#fbbf24',
+        themeStyle: 'circuit',
+        castShadow: false
+      });
+      codeCube.position.set(0, 2.55, -0.3);
+      g.add(codeCube);
+      this._animatedProps.push({ mesh: codeCube, baseY: 2.55, bobAmp: 0.16, spinSpeed: 0.9 });
     }
 
     // Creative themed island welcome signboard centered right above the heart of every island!
@@ -796,7 +957,8 @@ export class HubWorld {
       george: '🍌',
       physics: '🧩',
       hanukkah: '🕎',
-      minecraft: '⛏️'
+      minecraft: '⛏️',
+      circuit: '🔌'
     };
     const sign = MeshFactory.createBlockTile(island.signTitle, {
       width: 4.5,
@@ -911,14 +1073,28 @@ export class HubWorld {
         {
           name: 'Blocky Villager',
           emoji: '⛏️',
-          greeting: 'Hmm! Welcome to Minecraft Town! Ready to build a voxel house?',
+          greeting: 'Hmm! Welcome to Minecraft Town! Try our Redstone Lab and voxel puzzles!',
           build: () => MeshFactory.createVoxelVillager({ scale: 0.92, robeColor: 0x15803d })
         },
         {
           name: 'Fluffy Sheep',
           emoji: '🐑',
-          greeting: 'Baa! Come craft blocky shapes in Minecraft Town!',
+          greeting: 'Baa! Come craft blocky shapes and light Redstone lamps!',
           build: () => MeshFactory.createVoxelSheep({ scale: 0.88, woolColor: 0xf8fafc })
+        }
+      ],
+      circuit: [
+        {
+          name: 'Chippy Bot',
+          emoji: '🤖',
+          greeting: 'Beep boop! Welcome to Circuit & Code Isle! Let\'s wire LEDs and code robots!',
+          build: () => MeshFactory.createCodeBot({ scale: 0.9, accentColor: 0x34d399 })
+        },
+        {
+          name: 'Ada the Coder',
+          emoji: '💻',
+          greeting: 'Every big program starts with one tiny command! Try Code-Bot Programmer!',
+          build: () => MeshFactory.createTownNPC({ robeColor: 0x0f766e, accentColor: 0xfbbf24, hatType: 'cap', scale: 0.9 })
         }
       ]
     };
@@ -1122,7 +1298,8 @@ export class HubWorld {
       jungle: { deck: 0x92400e, rail: 0x22c55e, post: 0xfacc15 },
       physics: { deck: 0x0f2a44, rail: 0x38bdf8, post: 0xfacc15 },
       hanukkah: { deck: 0x1e3a8a, rail: 0xe0f2fe, post: 0xfacc15 },
-      minecraft: { deck: 0xb45309, rail: 0x78350f, post: 0x22c55e }
+      minecraft: { deck: 0xb45309, rail: 0x78350f, post: 0x22c55e },
+      circuit: { deck: 0x065f46, rail: 0xfbbf24, post: 0x38bdf8 }
     };
     const pal = paletteMap[theme] || paletteMap.spooky;
 
@@ -1666,6 +1843,28 @@ export class HubWorld {
         g.add(b1, b2, b3);
         return g;
       }
+      case 'minecraft-redstone-lab': {
+        const g = new THREE.Group();
+        const lamp = MeshFactory.createRedstoneLamp({ scale: 0.72, lit: true });
+        lamp.position.set(0.32, 0, 0);
+        const lever = MeshFactory.createRedstoneLever({ scale: 0.75, on: true });
+        lever.position.set(-0.46, 0, 0.12);
+        const torch = MeshFactory.createRedstoneTorch({ scale: 0.72, lit: true });
+        torch.position.set(-0.08, 0, -0.35);
+        g.add(lamp, lever, torch);
+        return g;
+      }
+      case 'circuit-wire-builder': {
+        const g = new THREE.Group();
+        const chip = MeshFactory.createMicrochip({ scale: 0.66, glowColor: 0xfbbf24 });
+        chip.position.set(-0.22, 0, 0);
+        const led = MeshFactory.createCircuitLED({ color: 0x22d3ee, lit: true, scale: 0.95 });
+        led.position.set(0.55, 0, 0.2);
+        g.add(chip, led);
+        return g;
+      }
+      case 'circuit-code-bot':
+        return MeshFactory.createCodeBot({ scale: 0.88, accentColor: 0x38bdf8 });
       default: {
         const t = MeshFactory.createBlockTile(meta.icon || '⭐', {
           width: 1.4,
@@ -1702,7 +1901,8 @@ export class HubWorld {
       george: [-Math.PI * 0.92, -Math.PI * 0.08],
       physics: [-Math.PI * 0.44, Math.PI * 0.44],
       hanukkah: [Math.PI * 0.62, Math.PI * 1.38],
-      minecraft: [-Math.PI * 0.12, Math.PI * 0.68]
+      minecraft: [-Math.PI * 0.12, Math.PI * 0.68],
+      circuit: [Math.PI * 0.32, Math.PI * 1.12]
     };
     const [a0, a1] = arcMap[island.id] || [0, Math.PI * 1.5];
     if (count === 1) {
@@ -2504,6 +2704,7 @@ export class HubWorld {
   }
 
   exit() {
+    this.saveLastPosition(true);
     this.active = false;
     this.autoWalkQueue = [];
     this.autoLaunchGameId = null;
@@ -2599,6 +2800,9 @@ export class HubWorld {
       }
       this.playerFacing = Math.atan2(mx, mz);
       this.walkTime += dt * 13;
+      this.saveLastPosition(false);
+    } else if (Math.hypot(this.playerPos.x - this._lastSavedX, this.playerPos.z - this._lastSavedZ) >= 0.35) {
+      this.saveLastPosition(true);
     }
 
     if (this.playerPos.y > 0 || this.playerVelY > 0) {

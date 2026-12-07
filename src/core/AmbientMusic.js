@@ -16,7 +16,8 @@ export const AMBIENT_TRACKS = [
   { id: 'avatar', name: 'Republic City Zen', emoji: '🌀' },
   { id: 'blocks', name: 'Sunny Playroom', emoji: '🧱' },
   { id: 'george', name: 'Tropical Breeze', emoji: '🌴' },
-  { id: 'minecraft', name: 'Peaceful Overworld', emoji: '⛏️' }
+  { id: 'minecraft', name: 'Peaceful Overworld', emoji: '⛏️' },
+  { id: 'circuit', name: 'Synth Circuit Lab', emoji: '🔌' }
 ];
 
 // MIDI note to Hz helper
@@ -212,6 +213,25 @@ const SOUNDSCAPES = {
     melodyTimbre: 'felt-piano',
     melodyChance: 0.44,
     sparkleChance: 0.14,
+    noiseType: 'none',
+    noiseGain: 0
+  },
+  circuit: {
+    name: 'Synth Circuit Lab',
+    chords: [
+      [48, 55, 60, 64, 67, 71], // Cmaj9
+      [40, 47, 52, 55, 59, 64], // Em9
+      [45, 52, 57, 60, 64, 67], // Am7
+      [43, 50, 55, 59, 62, 67]  // G6
+    ],
+    scale: [60, 62, 64, 67, 69, 72, 74, 76, 79, 81],
+    stepMs: 540,
+    chordBeats: 12,
+    padWave: 'triangle',
+    padCutoff: 1180,
+    melodyTimbre: 'kalimba',
+    melodyChance: 0.64,
+    sparkleChance: 0.28,
     noiseType: 'none',
     noiseGain: 0
   }

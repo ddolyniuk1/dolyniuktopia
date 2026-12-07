@@ -236,6 +236,54 @@ export const MeshFactory = {
       textStrokeColor = '#1c1917';
       subPillBg = 'rgba(22, 163, 74, 0.75)';
       subPillFg = '#fef9c3';
+    } else if (themeStyle === 'circuit') {
+      // Emerald solder-mask PCB board with golden copper traces & glowing solder vias!
+      const g = ctx.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, '#064e3b');
+      g.addColorStop(0.5, '#065f46');
+      g.addColorStop(1, '#022c22');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+
+      // Golden PCB copper trace lines + solder vias
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.52)';
+      ctx.lineWidth = Math.max(2.5, h * 0.022);
+      const traceLines = [
+        [[pad * 0.6, h * 0.25], [w * 0.14, h * 0.25], [w * 0.18, h * 0.14], [w * 0.34, h * 0.14]],
+        [[w - pad * 0.6, h * 0.25], [w * 0.86, h * 0.25], [w * 0.82, h * 0.14], [w * 0.66, h * 0.14]],
+        [[pad * 0.6, h * 0.76], [w * 0.15, h * 0.76], [w * 0.2, h * 0.87], [w * 0.38, h * 0.87]],
+        [[w - pad * 0.6, h * 0.76], [w * 0.85, h * 0.76], [w * 0.8, h * 0.87], [w * 0.62, h * 0.87]]
+      ];
+      for (const pts of traceLines) {
+        ctx.beginPath();
+        pts.forEach(([tx, ty], i) => (i === 0 ? ctx.moveTo(tx, ty) : ctx.lineTo(tx, ty)));
+        ctx.stroke();
+        const [ex, ey] = pts[pts.length - 1];
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.arc(ex, ey, h * 0.032, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#022c22';
+        ctx.beginPath();
+        ctx.arc(ex, ey, h * 0.014, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Gold outer board trace border
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = Math.max(4, h * 0.042);
+      roundRectPath(pad * 0.65, pad * 0.65, w - pad * 1.3, h - pad * 1.3, h * 0.12);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(52, 211, 153, 0.7)';
+      ctx.lineWidth = Math.max(2, h * 0.018);
+      roundRectPath(pad * 1.3, pad * 1.3, w - pad * 2.6, h - pad * 2.6, h * 0.08);
+      ctx.stroke();
+
+      textGradientStops = ['#ffffff', '#a7f3d0', '#fde047'];
+      textGlowColor = 'rgba(52, 211, 153, 0.7)';
+      textStrokeColor = '#022c22';
+      subPillBg = 'rgba(245, 158, 11, 0.32)';
+      subPillFg = '#fef08a';
     } else if (themeStyle === 'police') {
       // Brushed navy steel + gold badge chevrons + red/blue beacon corners
       const g = ctx.createLinearGradient(0, 0, w, h);
@@ -669,6 +717,7 @@ export const MeshFactory = {
       geo.clearGroups();
       geo.addGroup(0, 24, 0);
       geo.addGroup(24, 12, 1);
+      geo.userData.__shared = true;
       this._tileGeoCache.set(gKey, geo);
     }
     const mesh = new THREE.Mesh(geo, [sideMat, faceMat]);
@@ -2669,7 +2718,11 @@ export const MeshFactory = {
       emerald: ['#64748b', '#475569', '#10b981', '#34d399'],
       leaves: ['#15803d', '#166534', '#22c55e', '#14532d'],
       glass: ['#bae6fd', '#e0f2fe', '#7dd3fc', '#ffffff'],
-      craft: ['#b45309', '#92400e', '#d97706', '#78350f']
+      craft: ['#b45309', '#92400e', '#d97706', '#78350f'],
+      redstone_ore: ['#64748b', '#475569', '#ef4444', '#fca5a5'],
+      redstone_block: ['#dc2626', '#b91c1c', '#ef4444', '#991b1b'],
+      redstone_lamp_off: ['#5c3a21', '#451a03', '#78350f', '#3b1d0a'],
+      redstone_lamp_on: ['#fef08a', '#fde047', '#f59e0b', '#ffffff']
     };
     const pal = palettes[kind] || palettes.stone;
 
@@ -2687,9 +2740,17 @@ export const MeshFactory = {
         } else if (kind === 'brick') {
           const isMortar = y % 2 === 1 || (x + (Math.floor(y / 2) % 2) * 2) % 4 === 0;
           col = isMortar ? '#e2e8f0' : pal[h % 3];
-        } else if (kind === 'diamond' || kind === 'emerald') {
+        } else if (kind === 'diamond' || kind === 'emerald' || kind === 'redstone_ore') {
           const isOre = (x === 2 && y === 2) || (x === 3 && y === 2) || (x === 5 && y === 4) || (x === 2 && y === 5) || (x === 5 && y === 5);
           col = isOre ? pal[2 + (h % 2)] : pal[h % 2];
+        } else if (kind === 'redstone_lamp_off' || kind === 'redstone_lamp_on') {
+          const isFrame = x === 0 || y === 0 || x === 7 || y === 7 || ((x === 3 || x === 4) && (y === 0 || y === 7));
+          const isCenter = x >= 2 && x <= 5 && y >= 2 && y <= 5;
+          if (kind === 'redstone_lamp_on') {
+            col = isFrame ? '#78350f' : isCenter ? '#ffffff' : pal[h % 2];
+          } else {
+            col = isFrame ? '#292524' : isCenter ? '#78350f' : pal[h % 2];
+          }
         } else if (kind === 'glass') {
           const isBorder = x === 0 || y === 0 || x === 7 || y === 7;
           const isGlint = (x === 2 && y === 2) || (x === 3 && y === 1);
@@ -2708,6 +2769,7 @@ export const MeshFactory = {
     tex.magFilter = THREE.NearestFilter;
     tex.minFilter = THREE.NearestFilter;
     tex.needsUpdate = true;
+    tex.userData.__shared = true;
     this._voxelTexCache.set(kind, tex);
     return tex;
   },
@@ -2736,6 +2798,7 @@ export const MeshFactory = {
     } else {
       geo.clearGroups();
     }
+    geo.userData.__shared = true;
     this._voxelGeoCache.set(key, geo);
     return geo;
   },
@@ -3058,6 +3121,318 @@ export const MeshFactory = {
     }
 
     group.userData = { rig, leftLeg, rightLeg, leftArm, rightArm };
+    group.scale.setScalar(scale);
+    return group;
+  },
+
+  /** 3D CPU Microchip with instanced metallic DIP pins & glowing golden core! */
+  createMicrochip({ scale = 1, glowColor = 0x34d399 } = {}) {
+    const group = new THREE.Group();
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.42, metalness: 0.25 });
+    const pinMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.25, metalness: 0.82 });
+    const coreMat = new THREE.MeshStandardMaterial({
+      color: glowColor,
+      emissive: glowColor,
+      emissiveIntensity: 0.72,
+      roughness: 0.25
+    });
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.36, 1.5), bodyMat);
+    body.position.y = 0.26;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    group.add(body);
+
+    // Recessed glowing core square on top of the chip
+    const core = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.08, 0.68), coreMat);
+    core.position.y = 0.46;
+    group.add(core);
+
+    // Instanced golden DIP legs on all 4 sides (16 pins in 1 draw call!)
+    const pinGeo = new THREE.BoxGeometry(0.11, 0.2, 0.28);
+    const pinsInst = new THREE.InstancedMesh(pinGeo, pinMat, 16);
+    const dummy = new THREE.Object3D();
+    let idx = 0;
+    const offsets = [-0.48, -0.16, 0.16, 0.48];
+    for (const off of offsets) {
+      // North & South sides
+      for (const sz of [-0.84, 0.84]) {
+        dummy.position.set(off, 0.14, sz);
+        dummy.rotation.set(0, 0, 0);
+        dummy.updateMatrix();
+        pinsInst.setMatrixAt(idx++, dummy.matrix);
+      }
+      // East & West sides
+      for (const sx of [-0.84, 0.84]) {
+        dummy.position.set(sx, 0.14, off);
+        dummy.rotation.set(0, Math.PI / 2, 0);
+        dummy.updateMatrix();
+        pinsInst.setMatrixAt(idx++, dummy.matrix);
+      }
+    }
+    pinsInst.instanceMatrix.needsUpdate = true;
+    group.add(pinsInst);
+
+    group.scale.setScalar(scale);
+    return group;
+  },
+
+  /** 3D Circuit Board LED component (metallic legs + dome bulb). */
+  createCircuitLED({ color = 0x22d3ee, lit = true, scale = 1 } = {}) {
+    const group = new THREE.Group();
+    const baseMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 });
+    const legMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.8, roughness: 0.25 });
+    const bulbMat = new THREE.MeshStandardMaterial({
+      color: lit ? color : 0x475569,
+      emissive: lit ? color : 0x000000,
+      emissiveIntensity: lit ? 0.95 : 0,
+      roughness: 0.18,
+      metalness: 0.1
+    });
+
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.14, 14), baseMat);
+    base.position.y = 0.07;
+    group.add(base);
+
+    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.38, 14), bulbMat);
+    cyl.position.y = 0.33;
+    cyl.castShadow = true;
+    group.add(cyl);
+
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 10), bulbMat);
+    dome.position.y = 0.52;
+    group.add(dome);
+
+    for (const lx of [-0.1, 0.1]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.16, 6), legMat);
+      leg.position.set(lx, 0.02, 0);
+      group.add(leg);
+    }
+
+    group.userData.bulbMat = bulbMat;
+    group.userData.ledColor = color;
+    group.scale.setScalar(scale);
+    return group;
+  },
+
+  /** Adorable 3D programmable Code-Bot with glowing visor, antenna LED, and directional arrow! */
+  createCodeBot({ scale = 1, accentColor = 0x38bdf8 } = {}) {
+    const group = new THREE.Group();
+    const rig = new THREE.Group();
+    group.add(rig);
+
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.32, metalness: 0.28 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.38, metalness: 0.35 });
+    const visorMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.15, metalness: 0.4 });
+    const glowMat = new THREE.MeshStandardMaterial({
+      color: accentColor,
+      emissive: accentColor,
+      emissiveIntensity: 0.85,
+      roughness: 0.2
+    });
+    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.75 });
+
+    // Twin wheels/treads
+    const leftLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.16, 14), wheelMat);
+    leftLeg.rotation.z = Math.PI / 2;
+    leftLeg.position.set(-0.38, 0.22, 0);
+    const rightLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.16, 14), wheelMat);
+    rightLeg.rotation.z = Math.PI / 2;
+    rightLeg.position.set(0.38, 0.22, 0);
+    rig.add(leftLeg, rightLeg);
+
+    // Rounded chassis
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.56, 0.56), bodyMat);
+    torso.position.y = 0.56;
+    torso.castShadow = true;
+    rig.add(torso);
+
+    const belt = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.14, 0.6), trimMat);
+    belt.position.y = 0.36;
+    rig.add(belt);
+
+    // Bright glowing forward-pointing arrow badge on front chest (+Z is forward!)
+    const arrowCone = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.26, 3), glowMat);
+    arrowCone.rotation.x = Math.PI / 2;
+    arrowCone.position.set(0, 0.58, 0.34);
+    rig.add(arrowCone);
+
+    // Arms
+    const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.38, 0.16), trimMat);
+    leftArm.position.set(-0.44, 0.6, 0.04);
+    const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.38, 0.16), trimMat);
+    rightArm.position.set(0.44, 0.6, 0.04);
+    rig.add(leftArm, rightArm);
+
+    // Cute wide screen head with glowing cyan eyes
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.44, 0.5), bodyMat);
+    head.position.y = 1.12;
+    head.castShadow = true;
+    rig.add(head);
+
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.24, 0.08), visorMat);
+    visor.position.set(0, 1.14, 0.24);
+    rig.add(visor);
+
+    for (const ex of [-0.14, 0.14]) {
+      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.04), glowMat);
+      eye.position.set(ex, 1.14, 0.28);
+      rig.add(eye);
+    }
+
+    // Antenna + blinking LED tip
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.26, 6), trimMat);
+    stem.position.y = 1.44;
+    rig.add(stem);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), glowMat);
+    tip.position.y = 1.6;
+    rig.add(tip);
+
+    group.userData = { rig, leftLeg, rightLeg, leftArm, rightArm, antennaTip: tip, glowMat };
+    group.scale.setScalar(scale);
+    return group;
+  },
+
+  /** Authentic Minecraft Redstone Torch (wood stick + glowing crimson crystal tip). */
+  createRedstoneTorch({ scale = 1, lit = true } = {}) {
+    const group = new THREE.Group();
+    const stick = new THREE.Mesh(
+      new THREE.BoxGeometry(0.2, 0.78, 0.2),
+      new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 })
+    );
+    stick.position.y = 0.39;
+    stick.castShadow = true;
+    group.add(stick);
+
+    const tipMat = new THREE.MeshStandardMaterial({
+      color: lit ? 0xef4444 : 0x5c1a1a,
+      emissive: lit ? 0xdc2626 : 0x000000,
+      emissiveIntensity: lit ? 1.1 : 0,
+      roughness: 0.25
+    });
+    const tip = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.28), tipMat);
+    tip.position.y = 0.86;
+    group.add(tip);
+
+    group.userData = { tipMat, tip };
+    group.scale.setScalar(scale);
+    return group;
+  },
+
+  /** Authentic Minecraft Redstone Lever (cobblestone base + pivoting handle). */
+  createRedstoneLever({ scale = 1, on = false } = {}) {
+    const group = new THREE.Group();
+    const base = new THREE.Mesh(
+      new THREE.BoxGeometry(0.56, 0.22, 0.68),
+      new THREE.MeshStandardMaterial({ map: this._getVoxelTexture('stone'), roughness: 0.85 })
+    );
+    base.position.y = 0.11;
+    base.castShadow = true;
+    group.add(base);
+
+    const pivot = new THREE.Group();
+    pivot.position.y = 0.2;
+    const handle = new THREE.Mesh(
+      new THREE.BoxGeometry(0.14, 0.72, 0.14),
+      new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.82 })
+    );
+    handle.position.y = 0.34;
+    handle.castShadow = true;
+    pivot.add(handle);
+
+    const knobMat = new THREE.MeshStandardMaterial({
+      color: on ? 0xef4444 : 0x94a3b8,
+      emissive: on ? 0xdc2626 : 0x000000,
+      emissiveIntensity: on ? 0.9 : 0
+    });
+    const knob = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.18, 0.2), knobMat);
+    knob.position.y = 0.7;
+    pivot.add(knob);
+
+    pivot.rotation.x = on ? 0.55 : -0.55;
+    group.add(pivot);
+
+    group.userData = { pivot, knobMat };
+    group.scale.setScalar(scale);
+    return group;
+  },
+
+  /** Authentic Minecraft Redstone Lamp block (dark wood-framed glass when off -> warm golden glow when powered!). */
+  createRedstoneLamp({ scale = 1, lit = false } = {}) {
+    const group = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({
+      map: this._getVoxelTexture(lit ? 'redstone_lamp_on' : 'redstone_lamp_off'),
+      emissive: lit ? 0xf59e0b : 0x000000,
+      emissiveIntensity: lit ? 0.85 : 0,
+      roughness: lit ? 0.25 : 0.75
+    });
+    const box = new THREE.Mesh(this._getVoxelBoxGeo(0.92, false), mat);
+    box.position.y = 0.46;
+    box.castShadow = true;
+    box.receiveShadow = true;
+    group.add(box);
+
+    group.userData = {
+      mat,
+      box,
+      setLit: (isLit) => {
+        mat.map = this._getVoxelTexture(isLit ? 'redstone_lamp_on' : 'redstone_lamp_off');
+        mat.emissive.setHex(isLit ? 0xf59e0b : 0x000000);
+        mat.emissiveIntensity = isLit ? 0.88 : 0;
+        mat.roughness = isLit ? 0.25 : 0.75;
+        mat.needsUpdate = true;
+      }
+    };
+    group.scale.setScalar(scale);
+    return group;
+  },
+
+  /** Authentic Minecraft Redstone Repeater (stone slab + directional arrow + twin redstone torches). */
+  createRedstoneRepeater({ scale = 1, powered = false } = {}) {
+    const group = new THREE.Group();
+    const slab = new THREE.Mesh(
+      new THREE.BoxGeometry(0.88, 0.2, 0.88),
+      new THREE.MeshStandardMaterial({ map: this._getVoxelTexture('stone'), roughness: 0.8 })
+    );
+    slab.position.y = 0.1;
+    slab.castShadow = true;
+    group.add(slab);
+
+    const torchMat = new THREE.MeshStandardMaterial({
+      color: powered ? 0xef4444 : 0x6b1d1d,
+      emissive: powered ? 0xdc2626 : 0x000000,
+      emissiveIntensity: powered ? 1.15 : 0
+    });
+    const arrowMat = new THREE.MeshStandardMaterial({
+      color: powered ? 0xfef08a : 0x475569,
+      emissive: powered ? 0xf59e0b : 0x000000,
+      emissiveIntensity: powered ? 0.8 : 0
+    });
+
+    // Twin mini torches pointing forward (+Z)
+    for (const tz of [-0.22, 0.22]) {
+      const t = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.34, 0.14), torchMat);
+      t.position.set(0, 0.34, tz);
+      group.add(t);
+    }
+    // Crisp directional chevron arrow pointing along +Z
+    const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.34, 3), arrowMat);
+    arrow.rotation.x = Math.PI / 2;
+    arrow.position.set(0, 0.24, 0.02);
+    group.add(arrow);
+
+    group.userData = {
+      torchMat,
+      arrowMat,
+      setPowered: (isOn) => {
+        torchMat.color.setHex(isOn ? 0xef4444 : 0x6b1d1d);
+        torchMat.emissive.setHex(isOn ? 0xdc2626 : 0x000000);
+        torchMat.emissiveIntensity = isOn ? 1.15 : 0;
+        arrowMat.color.setHex(isOn ? 0xfef08a : 0x475569);
+        arrowMat.emissive.setHex(isOn ? 0xf59e0b : 0x000000);
+        arrowMat.emissiveIntensity = isOn ? 0.8 : 0;
+      }
+    };
     group.scale.setScalar(scale);
     return group;
   }
