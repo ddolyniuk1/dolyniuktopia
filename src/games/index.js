@@ -1,87 +1,167 @@
-import { SkeletonCountGame } from './SkeletonCountGame.js';
-import { MetalbenderVaultGame } from './MetalbenderVaultGame.js';
-import { PolicePhonicsPatrolGame } from './PolicePhonicsPatrolGame.js';
-import { GoosebumpsSpellSlimeGame } from './GoosebumpsSpellSlimeGame.js';
-import { CabbageSubtractionGame } from './CabbageSubtractionGame.js';
-import { ElementRhymeDojoGame } from './ElementRhymeDojoGame.js';
-import { HauntedBalanceGame } from './HauntedBalanceGame.js';
-import { MeteorLetterHuntGame } from './MeteorLetterHuntGame.js';
-import { HotCocoaCount20Game } from './HotCocoaCount20Game.js';
-import { SnowmanHangmanGame } from './SnowmanHangmanGame.js';
-import { MagicEPhonicsGame } from './MagicEPhonicsGame.js';
-import { GingerbreadGeometryGame } from './GingerbreadGeometryGame.js';
-import { ChristmasColorLightsGame } from './ChristmasColorLightsGame.js';
-import { GingerbreadPatternGame } from './GingerbreadPatternGame.js';
-import { SplitScreenMathRaceGame } from './SplitScreenMathRaceGame.js';
-import { SplitScreenCountCollectGame } from './SplitScreenCountCollectGame.js';
-import { SkipCountRocketGame } from './SkipCountRocketGame.js';
-import { MonsterMathEquationGame } from './MonsterMathEquationGame.js';
-import { SentenceBuilderTrainGame } from './SentenceBuilderTrainGame.js';
-import { SightWordSlicerGame } from './SightWordSlicerGame.js';
-import { NumberblocksCountingGame } from './NumberblocksCountingGame.js';
-import { NumberblocksAdditionGame } from './NumberblocksAdditionGame.js';
-import { NumberblocksPatternGame } from './NumberblocksPatternGame.js';
-import { AlphablocksWordHoldGame } from './AlphablocksWordHoldGame.js';
-import { AlphablocksPhonicsReadingGame } from './AlphablocksPhonicsReadingGame.js';
-import { GeorgeBananaShareGame } from './GeorgeBananaShareGame.js';
-import { GeorgeBananaShopGame } from './GeorgeBananaShopGame.js';
-import { GeorgeClockTimeGame } from './GeorgeClockTimeGame.js';
-import { GeorgeJungleMeasureGame } from './GeorgeJungleMeasureGame.js';
-import { PhysicsDrawQGame } from './PhysicsDrawQGame.js';
-import { PhysicsSlingshotGame } from './PhysicsSlingshotGame.js';
-import { PhysicsShapeBalanceGame } from './PhysicsShapeBalanceGame.js';
-import { PhysicsMarbleRampGame } from './PhysicsMarbleRampGame.js';
-import { HanukkahMenorahGame } from './HanukkahMenorahGame.js';
-import { HanukkahDreidelGame } from './HanukkahDreidelGame.js';
-import { MinecraftVoxelBuilderGame } from './MinecraftVoxelBuilderGame.js';
-import { MinecraftBlockPuzzleGame } from './MinecraftBlockPuzzleGame.js';
-import { MinecraftRedstoneGame } from './MinecraftRedstoneGame.js';
-import { CircuitWireBuilderGame } from './CircuitWireBuilderGame.js';
-import { CodeBotLabGame } from './CodeBotLabGame.js';
-
 /**
- * Add new minigame classes here to register them everywhere automatically:
- * Hub Island, Game Browser, Filter Tabs, Sticker Book, and URL ?game=<id> launcher!
+ * Lazy Minigame Manifest for Dolyniuktopia!
+ * Stores lightweight metadata synchronously for the Hub, Sticker Book, and Filter Tabs,
+ * and dynamically imports each minigame JS module on demand (saving 40 HTTP requests & ~468 KB on boot).
  */
 export const BUILTIN_GAMES = [
-  PhysicsDrawQGame,
-  PhysicsSlingshotGame,
-  PhysicsShapeBalanceGame,
-  PhysicsMarbleRampGame,
-  HanukkahMenorahGame,
-  HanukkahDreidelGame,
-  MinecraftVoxelBuilderGame,
-  MinecraftBlockPuzzleGame,
-  MinecraftRedstoneGame,
-  CircuitWireBuilderGame,
-  CodeBotLabGame,
-  GeorgeBananaShareGame,
-  GeorgeBananaShopGame,
-  GeorgeClockTimeGame,
-  GeorgeJungleMeasureGame,
-  NumberblocksCountingGame,
-  NumberblocksAdditionGame,
-  NumberblocksPatternGame,
-  AlphablocksWordHoldGame,
-  AlphablocksPhonicsReadingGame,
-  SplitScreenMathRaceGame,
-  SplitScreenCountCollectGame,
-  SkipCountRocketGame,
-  MonsterMathEquationGame,
-  SentenceBuilderTrainGame,
-  SightWordSlicerGame,
-  HotCocoaCount20Game,
-  SnowmanHangmanGame,
-  MagicEPhonicsGame,
-  GingerbreadGeometryGame,
-  ChristmasColorLightsGame,
-  GingerbreadPatternGame,
-  SkeletonCountGame,
-  MetalbenderVaultGame,
-  PolicePhonicsPatrolGame,
-  GoosebumpsSpellSlimeGame,
-  CabbageSubtractionGame,
-  ElementRhymeDojoGame,
-  HauntedBalanceGame,
-  MeteorLetterHuntGame
+  {
+    meta: {"id":"physics-draw-q","title":"Draw & Drop Physics","subtitle":"Draw shapes with your mouse or finger — gravity brings them to life like Q!","category":"physics","skills":["physics","problem-solving","shapes","creativity"],"themes":["physics","puzzles"],"icon":"✏️","color":"#06b6d4","rounds":5,"sticker":{"id":"sticker-draw-physics","name":"Master Physics Sketcher","emoji":"✏️"}},
+    load: () => import('./PhysicsDrawQGame.js').then((m) => m.PhysicsDrawQGame)
+  },
+  {
+    meta: {"id":"physics-slingshot-birds","title":"Slingshot Shape Smash","subtitle":"Pull back the 3D slingshot and knock down physics forts like Angry Birds!","category":"physics","skills":["physics","angles","trajectory","problem-solving"],"themes":["physics","puzzles"],"icon":"🐦","color":"#ef4444","rounds":5,"sticker":{"id":"sticker-slingshot-ace","name":"Slingshot Champion","emoji":"🐦"}},
+    load: () => import('./PhysicsSlingshotGame.js').then((m) => m.PhysicsSlingshotGame)
+  },
+  {
+    meta: {"id":"physics-shape-balance","title":"Shape Stack & Balance","subtitle":"Drop and rotate 3D geometric shapes so your tower stays balanced!","category":"physics","skills":["shapes","balance","physics","spatial-reasoning"],"themes":["physics","puzzles","blocks"],"icon":"🔺","color":"#8b5cf6","rounds":5,"sticker":{"id":"sticker-shape-balancer","name":"Gravity Architect","emoji":"🔺"}},
+    load: () => import('./PhysicsShapeBalanceGame.js').then((m) => m.PhysicsShapeBalanceGame)
+  },
+  {
+    meta: {"id":"physics-marble-ramps","title":"Marble Ramp Machine","subtitle":"Place & rotate ramps and trampolines to guide the marble to the star!","category":"physics","skills":["physics","angles","engineering","shapes"],"themes":["physics","puzzles"],"icon":"🎢","color":"#10b981","rounds":5,"sticker":{"id":"sticker-marble-engineer","name":"Marble Run Engineer","emoji":"🎢"}},
+    load: () => import('./PhysicsMarbleRampGame.js').then((m) => m.PhysicsMarbleRampGame)
+  },
+  {
+    meta: {"id":"hanukkah-menorah-math","title":"Menorah Light-Up","subtitle":"Light the glowing golden Menorah candles for each night of Hanukkah!","category":"math","skills":["counting","addition","number-sense"],"themes":["hanukkah","menorah"],"icon":"🕎","color":"#2563eb","rounds":5,"sticker":{"id":"sticker-hanukkah-menorah","name":"Festival of Lights","emoji":"🕎"}},
+    load: () => import('./HanukkahMenorahGame.js').then((m) => m.HanukkahMenorahGame)
+  },
+  {
+    meta: {"id":"hanukkah-dreidel-spin","title":"Dreidel Gelt Spin","subtitle":"Spin the 3D Dreidel and count the shiny golden Hanukkah gelt coins!","category":"math","skills":["counting","addition","number-sense"],"themes":["hanukkah","dreidel"],"icon":"🪙","color":"#0284c7","rounds":5,"sticker":{"id":"sticker-hanukkah-dreidel","name":"Golden Dreidel Spinner","emoji":"🪙"}},
+    load: () => import('./HanukkahDreidelGame.js').then((m) => m.HanukkahDreidelGame)
+  },
+  {
+    meta: {"id":"minecraft-voxel-builder","title":"Voxel Blueprint Builder","subtitle":"Pick matching Minecraft blocks and build 3D houses, bridges, and towers!","category":"physics","skills":["building","shapes","spatial-reasoning","matching"],"themes":["minecraft","voxel","building"],"icon":"⛏️","color":"#16a34a","rounds":5,"sticker":{"id":"sticker-minecraft-builder","name":"Master Voxel Architect","emoji":"⛏️"}},
+    load: () => import('./MinecraftVoxelBuilderGame.js').then((m) => m.MinecraftVoxelBuilderGame)
+  },
+  {
+    meta: {"id":"minecraft-block-puzzle","title":"Minecraft Shape Craft","subtitle":"Rotate & fit 3D Minecraft voxel block shapes to fill the crafting board!","category":"physics","skills":["shapes","spatial-reasoning","geometry","building"],"themes":["minecraft","voxel","building"],"icon":"🧱","color":"#d97706","rounds":5,"sticker":{"id":"sticker-minecraft-crafter","name":"Master Shape Crafter","emoji":"🧱"}},
+    load: () => import('./MinecraftBlockPuzzleGame.js').then((m) => m.MinecraftBlockPuzzleGame)
+  },
+  {
+    meta: {"id":"minecraft-redstone-lab","title":"Minecraft Redstone Lab","subtitle":"Flip levers, lay glowing Redstone dust, place repeaters & light the Redstone Lamps!","category":"physics","skills":["circuits","logic","engineering","building"],"themes":["minecraft","voxel","redstone","circuit"],"icon":"🔴","color":"#dc2626","rounds":5,"sticker":{"id":"sticker-redstone-master","name":"Redstone Engineer","emoji":"🔴"}},
+    load: () => import('./MinecraftRedstoneGame.js').then((m) => m.MinecraftRedstoneGame)
+  },
+  {
+    meta: {"id":"circuit-wire-builder","title":"Circuit Board Lab","subtitle":"Rotate golden copper traces & flip switches on a 3D PCB to light the LEDs!","category":"physics","skills":["circuits","logic","spatial-reasoning","engineering"],"themes":["circuit","coding","puzzles"],"icon":"⚡","color":"#10b981","rounds":5,"sticker":{"id":"sticker-circuit-engineer","name":"Circuit Board Engineer","emoji":"⚡"}},
+    load: () => import('./CircuitWireBuilderGame.js').then((m) => m.CircuitWireBuilderGame)
+  },
+  {
+    meta: {"id":"circuit-code-bot","title":"Code-Bot Programmer","subtitle":"Write step-by-step code commands & loops to guide Code-Bot to the goal!","category":"physics","skills":["coding","sequencing","loops","logic"],"themes":["circuit","coding","programming"],"icon":"🤖","color":"#06b6d4","rounds":5,"sticker":{"id":"sticker-code-programmer","name":"Junior Code Programmer","emoji":"🤖"}},
+    load: () => import('./CodeBotLabGame.js').then((m) => m.CodeBotLabGame)
+  },
+  {
+    meta: {"id":"george-banana-share","title":"Banana Fair Share","subtitle":"Share bananas equally so every friend gets the exact same amount!","category":"math","skills":["fair-sharing","division","equal-groups"],"themes":["george","bananas"],"icon":"🍌","color":"#eab308","rounds":5,"sticker":{"id":"sticker-george-bananas","name":"Banana Sharer","emoji":"🍌"}},
+    load: () => import('./GeorgeBananaShareGame.js').then((m) => m.GeorgeBananaShareGame)
+  },
+  {
+    meta: {"id":"george-banana-shop","title":"George Banana Market","subtitle":"Count pennies, nickels, and dimes to buy bananas and make change!","category":"math","skills":["money","coins","making-change","addition"],"themes":["george","bananas"],"icon":"🪙","color":"#ca8a04","rounds":5,"sticker":{"id":"sticker-banana-shop","name":"Market Money Pro","emoji":"🪙"}},
+    load: () => import('./GeorgeBananaShopGame.js').then((m) => m.GeorgeBananaShopGame)
+  },
+  {
+    meta: {"id":"george-clock-time","title":"George's Clock Time","subtitle":"Read the big jungle clock to help Curious George stay on time!","category":"math","skills":["telling-time","analog-clocks","elapsed-time"],"themes":["george","bananas"],"icon":"🕒","color":"#0284c7","rounds":5,"sticker":{"id":"sticker-george-clock","name":"Jungle Timekeeper","emoji":"🕒"}},
+    load: () => import('./GeorgeClockTimeGame.js').then((m) => m.GeorgeClockTimeGame)
+  },
+  {
+    meta: {"id":"george-jungle-puzzles","title":"George Practical Puzzles","subtitle":"Measure bridges in bananas, pack baskets, and solve real puzzles!","category":"both","skills":["measurement","word-problems","capacity","practical-logic"],"themes":["george","bananas"],"icon":"👒","color":"#16a34a","rounds":5,"sticker":{"id":"sticker-yellow-hat","name":"Yellow Hat Problem Solver","emoji":"👒"}},
+    load: () => import('./GeorgeJungleMeasureGame.js').then((m) => m.GeorgeJungleMeasureGame)
+  },
+  {
+    meta: {"id":"numberblocks-counting","title":"Numberblocks Count","subtitle":"Count the cubes on the Numberblock and find its Numberling!","category":"math","skills":["counting-to-20","place-value","subitizing"],"themes":["blocks","numberblocks"],"icon":"🟥","color":"#ef4444","rounds":5,"sticker":{"id":"sticker-numberblock-10","name":"Ten-Block Counter","emoji":"🔟"}},
+    load: () => import('./NumberblocksCountingGame.js').then((m) => m.NumberblocksCountingGame)
+  },
+  {
+    meta: {"id":"numberblocks-addition","title":"Numberblocks Add!","subtitle":"Combine two Numberblocks together to make a new Numberblock!","category":"math","skills":["addition","number-bonds","block-math"],"themes":["blocks","numberblocks"],"icon":"🟧","color":"#f97316","rounds":5,"sticker":{"id":"sticker-numberblock-plus","name":"Block Combiner","emoji":"🟧"}},
+    load: () => import('./NumberblocksAdditionGame.js').then((m) => m.NumberblocksAdditionGame)
+  },
+  {
+    meta: {"id":"numberblocks-patterns","title":"Numberblocks Patterns","subtitle":"Find the Numberblock that finishes the Step Squad or block pattern!","category":"math","skills":["patterns","step-squads","square-numbers","skip-counting"],"themes":["blocks","numberblocks"],"icon":"🌈","color":"#7c3aed","rounds":5,"sticker":{"id":"sticker-step-squad","name":"Step Squad Captain","emoji":"🌈"}},
+    load: () => import('./NumberblocksPatternGame.js').then((m) => m.NumberblocksPatternGame)
+  },
+  {
+    meta: {"id":"alphablocks-spell","title":"Alphablocks Spell","subtitle":"Line up the Alphablocks to hold hands and sound out the word!","category":"reading","skills":["spelling","phonics-blending","phonemic-awareness"],"themes":["blocks","alphablocks"],"icon":"🅰️","color":"#3b82f6","rounds":5,"sticker":{"id":"sticker-alphablocks-a","name":"Alphablocks Speller","emoji":"🅰️"}},
+    load: () => import('./AlphablocksWordHoldGame.js').then((m) => m.AlphablocksWordHoldGame)
+  },
+  {
+    meta: {"id":"alphablocks-reading","title":"Alphablocks Reading Mix","subtitle":"Snap the starting Alphablock onto the word family to read it!","category":"reading","skills":["word-families","onset-rime","digraphs","reading"],"themes":["blocks","alphablocks"],"icon":"🅱️","color":"#10b981","rounds":5,"sticker":{"id":"sticker-alphablocks-reader","name":"Alphablocks Word Mixer","emoji":"🅱️"}},
+    load: () => import('./AlphablocksPhonicsReadingGame.js').then((m) => m.AlphablocksPhonicsReadingGame)
+  },
+  {
+    meta: {"id":"split-math-race","title":"Split-Screen Math Chase","subtitle":"WASD vs Arrow Keys! Drive through the right math gate first!","category":"math","splitScreen":true,"skills":["addition","subtraction","multiplication","mental-math"],"themes":["split-screen","police","avatar","metalbenders"],"icon":"🏎️","color":"#2563eb","rounds":5,"sticker":{"id":"sticker-split-racer","name":"Twin Turbo Math Racer","emoji":"🏎️"}},
+    load: () => import('./SplitScreenMathRaceGame.js').then((m) => m.SplitScreenMathRaceGame)
+  },
+  {
+    meta: {"id":"split-count-collect","title":"Split-Screen Count Arena","subtitle":"WASD vs Arrows! Roam the 3D arena to collect the exact target!","category":"math","splitScreen":true,"skills":["counting","counting-to-20","number-sense","addition"],"themes":["split-screen","avatar","christmas","halloween"],"icon":"🦬","color":"#10b981","rounds":5,"sticker":{"id":"sticker-split-arena","name":"Twin Element Collectors","emoji":"🦬"}},
+    load: () => import('./SplitScreenCountCollectGame.js').then((m) => m.SplitScreenCountCollectGame)
+  },
+  {
+    meta: {"id":"skip-count-bridge","title":"Skip-Count Bridge","subtitle":"Fill the missing stone to skip-count across the canyon!","category":"math","skills":["skip-counting","number-sequences","counting-to-50"],"themes":["avatar","halloween"],"icon":"🌉","color":"#8b5cf6","rounds":5,"sticker":{"id":"sticker-skip-bridge","name":"Sky Bridge Skipper","emoji":"🌉"}},
+    load: () => import('./SkipCountRocketGame.js').then((m) => m.SkipCountRocketGame)
+  },
+  {
+    meta: {"id":"monster-equation-lab","title":"Monster Equation Lab","subtitle":"Solve missing numbers, < > = signs, and multiplication crates!","category":"math","skills":["missing-addend","inequalities","multiplication","algebra-thinking"],"themes":["goosebumps","skeletons","metalbenders"],"icon":"🧮","color":"#e11d48","rounds":5,"sticker":{"id":"sticker-equation-lab","name":"Math Monster Scientist","emoji":"🧮"}},
+    load: () => import('./MonsterMathEquationGame.js').then((m) => m.MonsterMathEquationGame)
+  },
+  {
+    meta: {"id":"sentence-builder-train","title":"Story Sentence Builder","subtitle":"Build full sentences & match stories you read yourself!","category":"reading","skills":["sentences","sight-words","reading-comprehension"],"themes":["police","christmas","halloween"],"icon":"🚂","color":"#0284c7","rounds":5,"sticker":{"id":"sticker-story-train","name":"Story Reader Express","emoji":"🚂"}},
+    load: () => import('./SentenceBuilderTrainGame.js').then((m) => m.SentenceBuilderTrainGame)
+  },
+  {
+    meta: {"id":"compound-blends-forge","title":"Word Forge & Blends","subtitle":"Forge compound words and master consonant blends like ST, TR, FR!","category":"reading","skills":["compound-words","consonant-blends","word-building"],"themes":["avatar","metalbenders","goosebumps"],"icon":"⚒️","color":"#f59e0b","rounds":5,"sticker":{"id":"sticker-word-forge","name":"Master Word Smith","emoji":"⚒️"}},
+    load: () => import('./SightWordSlicerGame.js').then((m) => m.SightWordSlicerGame)
+  },
+  {
+    meta: {"id":"hot-cocoa-count-20","title":"Hot Cocoa Count 20","subtitle":"Count the marshmallows up to 20 in the hot chocolate!","category":"math","skills":["counting-to-20","ten-frames","number-recognition"],"themes":["christmas","hot-chocolate"],"icon":"☕","color":"#ef4444","rounds":5,"sticker":{"id":"sticker-hot-cocoa","name":"Marshmallow Master","emoji":"☕"}},
+    load: () => import('./HotCocoaCount20Game.js').then((m) => m.HotCocoaCount20Game)
+  },
+  {
+    meta: {"id":"snowman-hangman","title":"Snowman Snowball Fight","subtitle":"Throw letter snowballs to spell the secret winter word!","category":"reading","skills":["spelling","letter-guessing","hangman"],"themes":["christmas","halloween"],"icon":"⛄","color":"#38bdf8","rounds":5,"sticker":{"id":"sticker-snowman-champ","name":"Snowball Champion","emoji":"⛄"}},
+    load: () => import('./SnowmanHangmanGame.js').then((m) => m.SnowmanHangmanGame)
+  },
+  {
+    meta: {"id":"magic-e-phonics","title":"Magic-E & Sound Rules","subtitle":"Learn Magic E and English sound teams like SH, CH, EE, and OO!","category":"reading","skills":["magic-e","digraphs","vowel-teams","phonics-rules"],"themes":["christmas","avatar"],"icon":"✨","color":"#ec4899","rounds":5,"sticker":{"id":"sticker-magic-e-wand","name":"Magic-E Wizard","emoji":"✨"}},
+    load: () => import('./MagicEPhonicsGame.js').then((m) => m.MagicEPhonicsGame)
+  },
+  {
+    meta: {"id":"gingerbread-geometry","title":"Gingerbread Shapes","subtitle":"Find the matching 2D or 3D shape to decorate the Gingerbread House!","category":"math","skills":["shapes","geometry","3d-solids"],"themes":["christmas","gingerbread"],"icon":"🏠","color":"#d97706","rounds":5,"sticker":{"id":"sticker-gingerbread-architect","name":"Gingerbread Architect","emoji":"🏠"}},
+    load: () => import('./GingerbreadGeometryGame.js').then((m) => m.GingerbreadGeometryGame)
+  },
+  {
+    meta: {"id":"christmas-color-lights","title":"Christmas Color Lights","subtitle":"Match colors and mix paints to light up the Christmas Tree!","category":"math","skills":["colors","color-mixing","sorting"],"themes":["christmas","hot-chocolate"],"icon":"🎄","color":"#16a34a","rounds":5,"sticker":{"id":"sticker-christmas-tree","name":"Rainbow Tree Lighter","emoji":"🎄"}},
+    load: () => import('./ChristmasColorLightsGame.js').then((m) => m.ChristmasColorLightsGame)
+  },
+  {
+    meta: {"id":"gingerbread-patterns","title":"Gingerbread Patterns","subtitle":"What treat comes next in the Gingerbread pattern?","category":"math","skills":["patterns","logic","sequencing"],"themes":["christmas","gingerbread","hot-chocolate"],"icon":"🍬","color":"#f43f5e","rounds":5,"sticker":{"id":"sticker-candy-pattern","name":"Pattern Baker","emoji":"🍬"}},
+    load: () => import('./GingerbreadPatternGame.js').then((m) => m.GingerbreadPatternGame)
+  },
+  {
+    meta: {"id":"skeleton-count","title":"Skeleton Count","subtitle":"Count the glowing pumpkins & tap the number!","category":"math","skills":["counting","number-recognition"],"themes":["halloween","skeletons"],"icon":"💀","color":"#f97316","rounds":5,"sticker":{"id":"sticker-skeleton-dj","name":"Xylophone Skeleton","emoji":"💀"}},
+    load: () => import('./SkeletonCountGame.js').then((m) => m.SkeletonCountGame)
+  },
+  {
+    meta: {"id":"metalbender-vault","title":"Metalbender Vault","subtitle":"Bend the right metal plates to open the Police Vault!","category":"math","skills":["addition","number-bonds"],"themes":["avatar","metalbenders","police"],"icon":"⚙️","color":"#10b981","rounds":5,"sticker":{"id":"sticker-metal-chief","name":"Chief Metalbender","emoji":"🛡️"}},
+    load: () => import('./MetalbenderVaultGame.js').then((m) => m.MetalbenderVaultGame)
+  },
+  {
+    meta: {"id":"police-phonics-patrol","title":"Police Phonics Patrol","subtitle":"Aim the police spotlight at the matching letter!","category":"reading","skills":["letter-recognition","phonics"],"themes":["police","halloween"],"icon":"🚓","color":"#2563eb","rounds":5,"sticker":{"id":"sticker-police-cruiser","name":"Phonics Patrol Badge","emoji":"🚓"}},
+    load: () => import('./PolicePhonicsPatrolGame.js').then((m) => m.PolicePhonicsPatrolGame)
+  },
+  {
+    meta: {"id":"goosebumps-slime-words","title":"Goosebumps Slime Words","subtitle":"Tap the glowing slime letters in order to spell the word!","category":"reading","skills":["spelling","phonics-blending","sight-words"],"themes":["goosebumps","halloween"],"icon":"🧪","color":"#22c55e","rounds":5,"sticker":{"id":"sticker-slime-book","name":"Monster Slime Spellbook","emoji":"🧪"}},
+    load: () => import('./GoosebumpsSpellSlimeGame.js').then((m) => m.GoosebumpsSpellSlimeGame)
+  },
+  {
+    meta: {"id":"cabbage-subtraction","title":"My Cabbages!","subtitle":"Spooky ghosts took some cabbages—count how many are left!","category":"math","skills":["subtraction","take-away","counting"],"themes":["avatar","halloween"],"icon":"🥬","color":"#84cc16","rounds":5,"sticker":{"id":"sticker-cabbage-cart","name":"Cabbage Merchant Hero","emoji":"🥬"}},
+    load: () => import('./CabbageSubtractionGame.js').then((m) => m.CabbageSubtractionGame)
+  },
+  {
+    meta: {"id":"element-rhyme-dojo","title":"Elements Rhyme Dojo","subtitle":"Bend the element word that rhymes with the portal word!","category":"reading","skills":["rhyming","phonemic-awareness","word-families"],"themes":["avatar","korra"],"icon":"🌊","color":"#0ea5e9","rounds":5,"sticker":{"id":"sticker-avatar-portal","name":"Spirit Portal Master","emoji":"🌀"}},
+    load: () => import('./ElementRhymeDojoGame.js').then((m) => m.ElementRhymeDojoGame)
+  },
+  {
+    meta: {"id":"haunted-balance","title":"Haunted Balance Scale","subtitle":"Tap the side of the scale that has MORE or FEWER!","category":"math","skills":["comparison","more-less","counting"],"themes":["halloween","police"],"icon":"⚖️","color":"#a855f7","rounds":5,"sticker":{"id":"sticker-evidence-scale","name":"Spooky Balance Detective","emoji":"⚖️"}},
+    load: () => import('./HauntedBalanceGame.js').then((m) => m.HauntedBalanceGame)
+  },
+  {
+    meta: {"id":"meteor-letter-hunt","title":"Space-Rock Letters","subtitle":"Crack the space meteorite with the matching lowercase letter!","category":"reading","skills":["uppercase-lowercase","letter-recognition"],"themes":["avatar","metalbenders"],"icon":"☄️","color":"#14b8a6","rounds":5,"sticker":{"id":"sticker-space-rock","name":"Space-Rock Metalbender","emoji":"☄️"}},
+    load: () => import('./MeteorLetterHuntGame.js').then((m) => m.MeteorLetterHuntGame)
+  }
 ];

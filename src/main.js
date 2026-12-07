@@ -38,8 +38,10 @@ function bootstrap() {
   let activeGame = null;
   let hubWorld = null;
   let hubOverlay = null;
+  let launchSeq = 0;
 
   const goHome = () => {
+    launchSeq += 1;
     if (activeGame) {
       activeGame.exit();
       activeGame = null;
@@ -49,12 +51,21 @@ function bootstrap() {
     hubOverlay.show();
   };
 
-  const launchGame = (gameId) => {
-    const GameClass = registry.getById(gameId);
-    if (!GameClass) {
+  const launchGame = async (gameId) => {
+    if (!registry.has(gameId)) {
       console.warn(`Unknown minigame "${gameId}"`);
       return;
     }
+    const seq = ++launchSeq;
+    let GameClass;
+    try {
+      GameClass = await registry.loadById(gameId);
+    } catch (err) {
+      console.error(`Failed to load minigame "${gameId}":`, err);
+      return;
+    }
+    if (!GameClass || seq !== launchSeq) return;
+
     if (activeGame) {
       activeGame.exit();
       activeGame = null;
@@ -84,6 +95,7 @@ function bootstrap() {
     progress,
     onLaunchGame: launchGame,
     onNearbyChange: (meta) => {
+      if (meta) registry.prefetch(meta.id);
       if (hubOverlay) hubOverlay.setNearbyGame(meta);
     },
     onNpcGreet: (info) => {
@@ -129,7 +141,7 @@ function bootstrap() {
   // Support deep linking via ?game=skeleton-count
   const params = new URLSearchParams(window.location.search);
   const startGameId = params.get('game');
-  if (startGameId && registry.getById(startGameId)) {
+  if (startGameId && registry.has(startGameId)) {
     launchGame(startGameId);
   } else {
     goHome();
@@ -147,7 +159,10 @@ function bootstrap() {
         render: { ...engine.renderer.info.render },
         memory: { ...engine.renderer.info.memory },
         programs: engine.renderer.info.programs ? engine.renderer.info.programs.length : 0,
-        culling: hubWorld.getCullingStats()
+        culling: hubWorld.getCullingStats(),
+        loadedGames: registry.getLoadedCount(),
+        totalGames: registry.getAllMetas().length,
+        hydration: hubWorld.getHydrationStats ? hubWorld.getHydrationStats() : null
       };
     },
     registerGame(GameClass) {

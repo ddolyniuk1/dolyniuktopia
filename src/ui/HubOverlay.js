@@ -572,6 +572,9 @@ export class HubOverlay {
           <span class="game-card-stars">${stars > 0 ? `⭐ ${stars}` : '✨ Play!'}</span>
         </div>
       `;
+      card.addEventListener('pointerenter', () => {
+        this.registry.prefetch(meta.id);
+      });
       card.addEventListener('click', () => {
         card.blur();
         this.audio.playClick();

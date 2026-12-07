@@ -317,6 +317,8 @@ export class HubWorld {
     this._lastSavedX = 0;
     this._lastSavedZ = 1.6;
     this._lastSaveTime = 0;
+    this._hydrationQueue = [];
+    this._hydrationTimer = null;
 
     // Animated shimmering ocean shader under the archipelago with Animal Crossing rolling-horizon curve
     this.seaUniforms = {
@@ -385,7 +387,6 @@ export class HubWorld {
 
     this._buildExplorer();
     this.rebuildPortals();
-    this._restoreLastPositionFromCookie();
 
     // Save last position immediately if the user refreshes or closes the tab
     this._onBeforeUnload = () => this.saveLastPosition(true);
@@ -628,33 +629,190 @@ export class HubWorld {
       island.group.add(ring);
 
       this.walkableGroup.add(island.group);
+      island.pendingMetas = byIsland.get(def.id) || [];
+      island.hydrated = false;
       this._islandsById.set(def.id, island);
-      this._addIslandDecor(island);
-      this._spawnIslandNPCs(island);
-      if (def.snowGlobe) {
-        this._addSnowGlobe(island);
-      }
-
-      const atmo = ISLAND_ATMOSPHERES[def.id] || ISLAND_ATMOSPHERES.center;
-      if (atmo.weather && atmo.weather !== 'none') {
-        const baseCount = def.id === 'christmas' || def.id === 'hanukkah' ? 145 : def.id === 'police' ? 115 : 48;
-        const scaledCount = Math.max(24, Math.round(baseCount * this.engine.getParticleScale()));
-        const emitter = new WeatherEmitter({
-          type: atmo.weather,
-          count: scaledCount,
-          radius: def.snowGlobe ? island.radius * 0.88 : island.radius + 1.5,
-          opacityScale: def.id === 'spooky' ? 0.55 : 0.82
-        });
-        emitter.setCenter(island.x, island.z);
-        this.weatherGroup.add(emitter.points);
-        this._islandWeather.push({ id: def.id, x: island.x, z: island.z, emitter });
-      }
     }
 
-    // 3. Build all 6 themed bridges spanning dynamically between resized islands
+    // 3. Build all themed bridges spanning dynamically between resized islands
     for (const bdef of BRIDGE_DEFS) {
       this._buildBridge(bdef);
     }
+  }
+
+  _cancelHydrationQueue() {
+    this._hydrationQueue = [];
+    if (this._hydrationTimer !== null) {
+      if (typeof window.cancelIdleCallback === 'function' && this._hydrationTimerIsIdle) {
+        window.cancelIdleCallback(this._hydrationTimer);
+      } else {
+        window.clearTimeout(this._hydrationTimer);
+      }
+      this._hydrationTimer = null;
+      this._hydrationTimerIsIdle = false;
+    }
+  }
+
+  _scheduleNextHydration() {
+    if (this._hydrationTimer !== null || this._hydrationQueue.length === 0) return;
+    const runOne = () => {
+      this._hydrationTimer = null;
+      this._hydrationTimerIsIdle = false;
+      while (this._hydrationQueue.length > 0) {
+        const nextId = this._hydrationQueue.shift();
+        const isl = this._islandsById.get(nextId);
+        if (isl && !isl.hydrated) {
+          this._hydrateIsland(isl);
+          break;
+        }
+      }
+      if (this._hydrationQueue.length > 0) {
+        this._scheduleNextHydration();
+      }
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      this._hydrationTimerIsIdle = true;
+      this._hydrationTimer = window.requestIdleCallback(runOne, { timeout: 220 });
+    } else {
+      this._hydrationTimerIsIdle = false;
+      this._hydrationTimer = window.setTimeout(runOne, 65);
+    }
+  }
+
+  _hydrateIsland(island) {
+    if (!island || island.hydrated) return;
+    island.hydrated = true;
+
+    const npcStartIdx = this._npcs.length;
+    this._addIslandDecor(island);
+    this._spawnIslandNPCs(island);
+    if (island.snowGlobe) {
+      this._addSnowGlobe(island);
+    }
+
+    const atmo = ISLAND_ATMOSPHERES[island.id] || ISLAND_ATMOSPHERES.center;
+    if (atmo.weather && atmo.weather !== 'none') {
+      const baseCount = island.id === 'christmas' || island.id === 'hanukkah' ? 145 : island.id === 'police' ? 115 : 48;
+      const scaledCount = Math.max(24, Math.round(baseCount * this.engine.getParticleScale()));
+      const emitter = new WeatherEmitter({
+        type: atmo.weather,
+        count: scaledCount,
+        radius: island.snowGlobe ? island.radius * 0.88 : island.radius + 1.5,
+        opacityScale: island.id === 'spooky' ? 0.55 : 0.82
+      });
+      emitter.setCenter(island.x, island.z);
+      applyWorldCurveToObject(emitter.points);
+      this.weatherGroup.add(emitter.points);
+      this._islandWeather.push({ id: island.id, x: island.x, z: island.z, emitter });
+    }
+
+    // Build all game stations belonging to this island
+    const newStations = [];
+    const list = island.pendingMetas || [];
+    list.forEach((meta, idx) => {
+      const { wx, wz } = this._getStationCoords(island, idx, list.length);
+
+      const station = new THREE.Group();
+      station.position.set(wx, 0, wz);
+      station.lookAt(island.x, 0, island.z);
+
+      const padColor = new THREE.Color(meta.color || '#6366f1').getHex();
+      const pad = new THREE.Mesh(
+        this._sharedGeos.stationPad,
+        new THREE.MeshStandardMaterial({
+          color: 0x1e293b,
+          emissive: padColor,
+          emissiveIntensity: 0.28,
+          roughness: 0.45
+        })
+      );
+      pad.position.y = 0.13;
+      pad.receiveShadow = true;
+      station.add(pad);
+
+      const prop = this._buildPropForGame(meta);
+      prop.position.y += 0.28;
+      station.add(prop);
+
+      const sign = MeshFactory.createBlockTile(meta.title.toUpperCase(), {
+        width: 2.8,
+        height: 1.12,
+        depth: 0.2,
+        color: padColor,
+        bg: '#0f172a',
+        fg: '#ffffff',
+        border: meta.color || '#fbbf24',
+        subtext: `${meta.icon || '⭐'} ${meta.splitScreen ? '2P SPLIT-SCREEN' : meta.category.toUpperCase()}`,
+        themeStyle: island.id,
+        castShadow: false
+      });
+      sign.position.set(0, 2.65, 0);
+      station.add(sign);
+
+      const hitMesh = new THREE.Mesh(this._sharedGeos.stationHit, this._invisibleHitMat);
+      hitMesh.position.y = 1.5;
+      station.add(hitMesh);
+
+      applyWorldCurveToObject(station);
+      this._portalsGroup.add(station);
+      const stObj = {
+        meta,
+        islandId: island.id,
+        wx,
+        wz,
+        station,
+        pad,
+        prop,
+        sign,
+        isFilteredOut: false
+      };
+      station.userData.stationObj = stObj;
+      this._stations.push(stObj);
+      newStations.push(stObj);
+    });
+
+    applyWorldCurveToObject(island.group);
+    const newNpcs = this._npcs.slice(npcStartIdx);
+    for (const npc of newNpcs) {
+      applyWorldCurveToObject(npc.mesh);
+    }
+    if (island.id === 'avatar' && this._bison) {
+      applyWorldCurveToObject(this._bison);
+    }
+
+    this._freezeIslandStaticHierarchy(island);
+
+    if (this._matchedIds) {
+      this._applyFilterToStations(newStations);
+    }
+    if (this.active) {
+      for (const st of newStations) {
+        const entry = this.engine.registerInteractive(st.station, {
+          hoverScale: 1.09,
+          onClick: () => {
+            this.audio.playClick();
+            this.walkToStationAndSelect(st);
+          }
+        });
+        this._clickables.push(entry);
+      }
+      for (const npc of newNpcs) {
+        const entry = this.engine.registerInteractive(npc.mesh, {
+          hoverScale: 1.08,
+          onClick: () => this._interactWithNPC(npc)
+        });
+        this._clickables.push(entry);
+      }
+    }
+  }
+
+  getHydrationStats() {
+    let hydrated = 0;
+    const total = this._islandsById.size;
+    for (const isl of this._islandsById.values()) {
+      if (isl.hydrated) hydrated += 1;
+    }
+    return { hydrated, total, pending: total - hydrated };
   }
 
   _addIslandDecor(island) {
@@ -1921,6 +2079,7 @@ export class HubWorld {
   }
 
   rebuildPortals() {
+    this._cancelHydrationQueue();
     this._unregisterClickables();
     this._skeletons = [];
     this._cruisers = [];
@@ -1934,78 +2093,38 @@ export class HubWorld {
     }
 
     this._buildArchipelagoLayout(byIsland);
-
     this._portalsGroup = new THREE.Group();
-    for (const [islandId, list] of byIsland.entries()) {
-      const island = this._islandsById.get(islandId);
-
-      list.forEach((meta, idx) => {
-        const { wx, wz } = this._getStationCoords(island, idx, list.length);
-
-        const station = new THREE.Group();
-        station.position.set(wx, 0, wz);
-        station.lookAt(island.x, 0, island.z);
-
-        const padColor = new THREE.Color(meta.color || '#6366f1').getHex();
-        const pad = new THREE.Mesh(
-          this._sharedGeos.stationPad,
-          new THREE.MeshStandardMaterial({
-            color: 0x1e293b,
-            emissive: padColor,
-            emissiveIntensity: 0.28,
-            roughness: 0.45
-          })
-        );
-        pad.position.y = 0.13;
-        pad.receiveShadow = true;
-        station.add(pad);
-
-        const prop = this._buildPropForGame(meta);
-        prop.position.y += 0.28;
-        station.add(prop);
-
-        const sign = MeshFactory.createBlockTile(meta.title.toUpperCase(), {
-          width: 2.8,
-          height: 1.12,
-          depth: 0.2,
-          color: padColor,
-          bg: '#0f172a',
-          fg: '#ffffff',
-          border: meta.color || '#fbbf24',
-          subtext: `${meta.icon || '⭐'} ${meta.splitScreen ? '2P SPLIT-SCREEN' : meta.category.toUpperCase()}`,
-          themeStyle: islandId,
-          castShadow: false
-        });
-        sign.position.set(0, 2.65, 0);
-        station.add(sign);
-
-        const hitMesh = new THREE.Mesh(this._sharedGeos.stationHit, this._invisibleHitMat);
-        hitMesh.position.y = 1.5;
-        station.add(hitMesh);
-
-        this._portalsGroup.add(station);
-        const stObj = {
-          meta,
-          islandId,
-          wx,
-          wz,
-          station,
-          pad,
-          prop,
-          sign,
-          isFilteredOut: false
-        };
-        station.userData.stationObj = stObj;
-        this._stations.push(stObj);
-      });
-    }
-
     this.worldContentGroup.add(this._portalsGroup);
     applyWorldCurveToObject(this.group);
-    this._freezeStaticHierarchy();
-    if (this._matchedIds) {
-      this.applyFilter(this._matchedIds);
+
+    // Restore last saved cookie position BEFORE deciding which islands to hydrate immediately!
+    if (!this._didInitialRestore) {
+      this._didInitialRestore = true;
+      this._restoreLastPositionFromCookie();
     }
+
+    const px = this.playerPos.x;
+    const pz = this.playerPos.z;
+    const startIsland = this._findClosestIsland(px, pz);
+
+    // Hydrate the starting island + forward/nearby islands synchronously for instant zero-pop first paint;
+    // defer off-screen/distant islands across idle slices to slash boot time!
+    const deferred = [];
+    for (const isl of this._islandsById.values()) {
+      const dist = Math.hypot(isl.x - px, isl.z - pz);
+      const isInitialVisible =
+        isl === startIsland ||
+        (dist < isl.radius + 36 && isl.z <= pz + 10);
+      if (isInitialVisible) {
+        this._hydrateIsland(isl);
+      } else {
+        deferred.push({ id: isl.id, dist });
+      }
+    }
+    deferred.sort((a, b) => a.dist - b.dist);
+    this._hydrationQueue = deferred.map((d) => d.id);
+    this._scheduleNextHydration();
+
     if (this.active) {
       this._registerClickables();
     }
@@ -2016,7 +2135,11 @@ export class HubWorld {
    */
   applyFilter(matchedIdsSet) {
     this._matchedIds = matchedIdsSet ? new Set(matchedIdsSet) : null;
-    for (const st of this._stations) {
+    this._applyFilterToStations(this._stations);
+  }
+
+  _applyFilterToStations(stations) {
+    for (const st of stations) {
       const matched = !this._matchedIds || this._matchedIds.has(st.meta.id);
       st.isFilteredOut = !matched;
 
@@ -2119,21 +2242,16 @@ export class HubWorld {
 
   /**
    * Freezes matrixAutoUpdate on static island platforms, rims, trees, houses, & pads
-   * so Three.js skips redundant per-frame matrix multiplications for ~1,000 static meshes.
+   * so Three.js skips redundant per-frame matrix multiplications for static meshes.
    */
-  _freezeStaticHierarchy() {
+  _freezeIslandStaticHierarchy(island) {
+    if (!island || !island.group) return;
     const dynamicRoots = new Set();
     for (const item of this._animatedProps) dynamicRoots.add(item.mesh);
     for (const item of this._centerOrbs) dynamicRoots.add(item.orb);
-    for (const island of this._islandsById.values()) {
-      if (island.sign) dynamicRoots.add(island.sign);
-    }
+    if (island.sign) dynamicRoots.add(island.sign);
     for (const fl of this._hanukkahFlames) dynamicRoots.add(fl);
     for (const sk of this._skeletons) dynamicRoots.add(sk);
-    for (const st of this._stations) {
-      dynamicRoots.add(st.station);
-      if (st.sign) dynamicRoots.add(st.sign);
-    }
 
     const isInsideDynamic = (obj) => {
       let cur = obj;
@@ -2144,15 +2262,13 @@ export class HubWorld {
       return false;
     };
 
-    for (const island of this._islandsById.values()) {
-      island.group.updateMatrixWorld(true);
-      island.group.traverse((obj) => {
-        if (obj === island.group) return;
-        if (!isInsideDynamic(obj)) {
-          obj.matrixAutoUpdate = false;
-        }
-      });
-    }
+    island.group.updateMatrixWorld(true);
+    island.group.traverse((obj) => {
+      if (obj === island.group) return;
+      if (!isInsideDynamic(obj)) {
+        obj.matrixAutoUpdate = false;
+      }
+    });
   }
 
   /**
@@ -2186,6 +2302,10 @@ export class HubWorld {
         culler.isBoxVisible(isl.x, isl.snowGlobe ? isl.radius * 0.45 : 2.5, isl.z, isl.radius + 1.2, isl.snowGlobe ? isl.radius * 0.65 : 4.2, isl.radius + 1.2);
       isl.group.visible = vis;
       if (vis) {
+        // On-demand hydration: immediately hydrate any visible island not yet hydrated by idle worker!
+        if (!isl.hydrated) {
+          this._hydrateIsland(isl);
+        }
         visIslands += 1;
         visibleIslandIds.add(isl.id);
         // Island fine-decor LOD: keep distant islands' platform, snow-globe, & sign while culling tiny sub-props past ~50u
@@ -2539,7 +2659,11 @@ export class HubWorld {
   }
 
   walkToStationAndSelect(st) {
+    if (this.registry && this.registry.prefetch) {
+      this.registry.prefetch(st.meta.id);
+    }
     const island = this._islandsById.get(st.islandId);
+    if (island && !island.hydrated) this._hydrateIsland(island);
     const dx = island.x - st.wx;
     const dz = island.z - st.wz;
     const len = Math.max(0.01, Math.hypot(dx, dz));
@@ -2553,6 +2677,7 @@ export class HubWorld {
   walkToIsland(islandId) {
     const island = this._islandsById.get(islandId);
     if (!island) return;
+    if (!island.hydrated) this._hydrateIsland(island);
     this.autoLaunchGameId = null;
     this.autoWalkQueue = this._buildPathTo(islandId, island.x, island.z + 1.4);
   }
