@@ -112,6 +112,7 @@ export class HubOverlay {
           <button class="toggle-btn voice-toggle" type="button">🔊 Voice Prompts: ON</button>
           <button class="toggle-btn sfx-toggle" type="button">🎵 Sound Effects: ON</button>
           <button class="toggle-btn music-toggle" type="button">🎶 Ambient Music: ON</button>
+          <button class="toggle-btn curve-toggle" type="button">🌍 World Curve: ON</button>
         </div>
         <div class="settings-section">
           <label class="settings-label">Ambient Music Soundscape</label>
@@ -301,6 +302,17 @@ export class HubOverlay {
       this._syncSettingsUI();
     });
 
+    this.settingsModal.querySelector('.curve-toggle').addEventListener('click', () => {
+      const next = !this.progress.get('worldCurveEnabled', true);
+      if (this.engine && this.engine.setWorldCurveEnabled) {
+        this.engine.setWorldCurveEnabled(next);
+      } else {
+        this.progress.set('worldCurveEnabled', next);
+      }
+      this.audio.playClick();
+      this._syncSettingsUI();
+    });
+
     this.settingsModal.querySelectorAll('.track-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.audio.playClick();
@@ -340,10 +352,12 @@ export class HubOverlay {
     const sfx = this.progress.get('sfxEnabled', true);
     const music = this.audio.musicEnabled;
     const track = this.audio.musicTrack;
+    const curve = this.progress.get('worldCurveEnabled', true);
     const quality = this.progress.get('graphicsQuality', 'auto');
     this.settingsModal.querySelector('.voice-toggle').textContent = `🔊 Voice Prompts: ${voice ? 'ON' : 'OFF'}`;
     this.settingsModal.querySelector('.sfx-toggle').textContent = `🎵 Sound Effects: ${sfx ? 'ON' : 'OFF'}`;
     this.settingsModal.querySelector('.music-toggle').textContent = `🎶 Ambient Music: ${music ? 'ON' : 'OFF'}`;
+    this.settingsModal.querySelector('.curve-toggle').textContent = `🌍 World Curve: ${curve ? 'ON' : 'OFF'}`;
     this.settingsModal.querySelectorAll('.track-btn').forEach((b) => {
       b.classList.toggle('active', b.dataset.track === track);
     });

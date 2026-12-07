@@ -12,6 +12,7 @@ const DEFAULT_STATE = {
   musicEnabled: true,
   musicTrack: 'auto',
   graphicsQuality: 'auto', // 'auto' | 'high' | 'balanced' | 'lite'
+  worldCurveEnabled: true,
   starsByGame: {},
   playsByGame: {},
   stickers: [],

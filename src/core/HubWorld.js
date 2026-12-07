@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { MeshFactory } from './MeshFactory.js';
 import { ISLAND_ATMOSPHERES, WeatherEmitter, blendAtmospheres } from './Atmospheres.js';
+import {
+  WORLD_CURVE_UNIFORMS,
+  WORLD_CURVE_GLSL_DECL,
+  applyWorldCurveToObject
+} from './WorldCurve.js';
 
 const ISLAND_DEFS = [
   {
@@ -244,21 +249,25 @@ export class HubWorld {
     this._camPos = new THREE.Vector3();
     this._camLook = new THREE.Vector3();
 
-    // Animated shimmering ocean shader under the archipelago (blends cleanly with island skybox & fog)
+    // Animated shimmering ocean shader under the archipelago with Animal Crossing rolling-horizon curve
     this.seaUniforms = {
       uSeaColor: { value: new THREE.Color(0x0f172a) },
       uSeaEmissive: { value: new THREE.Color(0x1e1b4b) },
       uFogColor: { value: new THREE.Color(0x251d59) },
       uSunColor: { value: new THREE.Color(0xfef08a) },
-      uTime: { value: 0 }
+      uTime: { value: 0 },
+      uCurveFocus: WORLD_CURVE_UNIFORMS.uCurveFocus,
+      uCurveStrength: WORLD_CURVE_UNIFORMS.uCurveStrength
     };
     this.seaMat = new THREE.ShaderMaterial({
       uniforms: this.seaUniforms,
       vertexShader: `
+        ${WORLD_CURVE_GLSL_DECL}
         varying vec3 vWorldPos;
         void main() {
           vec4 wp = modelMatrix * vec4(position, 1.0);
           vWorldPos = wp.xyz;
+          wp.y -= calcWorldCurveDrop(wp.xyz);
           gl_Position = projectionMatrix * viewMatrix * wp;
         }
       `,
@@ -294,9 +303,11 @@ export class HubWorld {
         }
       `
     });
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(380, 380, 1, 1), this.seaMat);
+    // Tessellated ocean plane so the water bends smoothly over the Animal Crossing curved horizon!
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(260, 260, 64, 64), this.seaMat);
     sea.rotation.x = -Math.PI / 2;
     sea.position.y = -0.62;
+    sea.frustumCulled = false;
     this.sea = sea;
     this.group.add(sea);
 
@@ -689,12 +700,14 @@ export class HubWorld {
     baseFoot.raycast = () => {};
     island.group.add(baseFoot);
 
-    // Gleaming blown-glass Fresnel dome shader (fades smoothly via uFade!)
+    // Gleaming blown-glass Fresnel dome shader (curves with the Animal Crossing horizon & fades smoothly via uFade!)
     const uniforms = {
       uFade: { value: 1.0 },
       uTint: { value: new THREE.Color(isHanukkah ? 0x93c5fd : 0xe0f2fe) },
       uRimColor: { value: new THREE.Color(isHanukkah ? 0xfef08a : 0xffffff) },
-      uTime: { value: 0 }
+      uTime: { value: 0 },
+      uCurveFocus: WORLD_CURVE_UNIFORMS.uCurveFocus,
+      uCurveStrength: WORLD_CURVE_UNIFORMS.uCurveStrength
     };
     const glassMat = new THREE.ShaderMaterial({
       uniforms,
@@ -702,12 +715,14 @@ export class HubWorld {
       depthWrite: false,
       side: THREE.FrontSide,
       vertexShader: `
+        ${WORLD_CURVE_GLSL_DECL}
         varying vec3 vNormalW;
         varying vec3 vWorldPos;
         varying vec3 vLocalPos;
         void main() {
           vLocalPos = position;
           vec4 wp = modelMatrix * vec4(position, 1.0);
+          wp.y -= calcWorldCurveDrop(wp.xyz);
           vWorldPos = wp.xyz;
           vNormalW = normalize(mat3(modelMatrix) * normal);
           gl_Position = projectionMatrix * viewMatrix * wp;
@@ -759,6 +774,7 @@ export class HubWorld {
     );
     dome.position.y = -0.1;
     dome.renderOrder = 6;
+    dome.frustumCulled = false;
     dome.raycast = () => {};
     island.group.add(dome);
 
@@ -810,7 +826,7 @@ export class HubWorld {
     bridgeGroup.rotation.y = yaw;
 
     const deck = new THREE.Mesh(
-      new THREE.BoxGeometry(3.3, 0.24, spanLen),
+      new THREE.BoxGeometry(3.3, 0.24, spanLen, 1, 1, 14),
       new THREE.MeshStandardMaterial({ color: pal.deck, roughness: 0.65 })
     );
     deck.position.y = -0.02;
@@ -825,7 +841,7 @@ export class HubWorld {
     });
 
     for (const sx of [-1.55, 1.55]) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, spanLen), railMat);
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, spanLen, 1, 1, 14), railMat);
       rail.position.set(sx, 0.72, 0);
       bridgeGroup.add(rail);
 
@@ -1356,6 +1372,7 @@ export class HubWorld {
     }
 
     this.worldContentGroup.add(this._portalsGroup);
+    applyWorldCurveToObject(this.group);
     if (this._matchedIds) {
       this.applyFilter(this._matchedIds);
     }
@@ -1724,10 +1741,12 @@ export class HubWorld {
     this.autoWalkQueue = [];
     this.autoLaunchGameId = null;
     this.engine.scene.add(this.group);
+    WORLD_CURVE_UNIFORMS.uCurveFocus.value.set(this.playerPos.x, 0, this.playerPos.z);
+    WORLD_CURVE_UNIFORMS.uCurveStrength.value = this.engine.worldCurveEnabled ? 1.0 : 0.0;
     this._updateAtmosphere(true);
 
-    const camPos = new THREE.Vector3(this.playerPos.x, 12.2, this.playerPos.z + 14.5);
-    const camLook = new THREE.Vector3(this.playerPos.x, 0.5, this.playerPos.z - 1.6);
+    const camPos = new THREE.Vector3(this.playerPos.x, 10.6, this.playerPos.z + 15.2);
+    const camLook = new THREE.Vector3(this.playerPos.x, 0.85, this.playerPos.z - 3.2);
     this.engine.setCameraView(camPos, camLook, true);
 
     this._registerClickables();
@@ -1753,6 +1772,7 @@ export class HubWorld {
     this.active = false;
     this.autoWalkQueue = [];
     this.autoLaunchGameId = null;
+    WORLD_CURVE_UNIFORMS.uCurveStrength.value = 0.0;
     if (this._unsubKeyDown) {
       this._unsubKeyDown();
       this._unsubKeyDown = null;
@@ -1853,9 +1873,18 @@ export class HubWorld {
     const shadowScale = Math.max(0.45, 1 - this.playerPos.y * 0.18);
     shadow.scale.setScalar(shadowScale);
 
-    this._camPos.set(this.playerPos.x, 12.2, this.playerPos.z + 14.5);
-    this._camLook.set(this.playerPos.x, 0.5, this.playerPos.z - 1.6);
+    this._camPos.set(this.playerPos.x, 10.6, this.playerPos.z + 15.2);
+    this._camLook.set(this.playerPos.x, 0.85, this.playerPos.z - 3.2);
     this.engine.setCameraView(this._camPos, this._camLook);
+
+    // Keep Animal Crossing rolling-horizon focus & tessellated ocean centered smoothly on the explorer
+    WORLD_CURVE_UNIFORMS.uCurveFocus.value.set(this.playerPos.x, 0, this.playerPos.z);
+    WORLD_CURVE_UNIFORMS.uCurveStrength.value = this.engine.worldCurveEnabled ? 1.0 : 0.0;
+    if (this.sea) {
+      const snap = 260 / 64;
+      this.sea.position.x = Math.round(this.playerPos.x / snap) * snap;
+      this.sea.position.z = Math.round(this.playerPos.z / snap) * snap;
+    }
 
     if (this.seaUniforms) {
       this.seaUniforms.uTime.value = elapsed;

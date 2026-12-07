@@ -1,5 +1,10 @@
 import * as THREE from 'three';
 import { ISLAND_ATMOSPHERES, WeatherEmitter } from './Atmospheres.js';
+import {
+  WORLD_CURVE_UNIFORMS,
+  computeWorldCurveDrop,
+  applyWorldCurveToMaterial
+} from './WorldCurve.js';
 
 const DEFAULT_ENV = ISLAND_ATMOSPHERES.center;
 
@@ -69,6 +74,7 @@ export class Engine {
     this.camera.position.set(0, 6.5, 14.5);
 
     this.qualityMode = progress ? progress.get('graphicsQuality', 'auto') : 'auto';
+    this.worldCurveEnabled = progress ? progress.get('worldCurveEnabled', true) : true;
     this._adaptiveDprScale = 1.0;
     this._fpsAccum = 0;
     this._fpsFrames = 0;
@@ -110,6 +116,10 @@ export class Engine {
 
     // Interaction & raycasting
     this.raycaster = new THREE.Raycaster();
+    this._curvedRaycaster = new THREE.Raycaster();
+    this._rayP0 = new THREE.Vector3();
+    this._rayP1 = new THREE.Vector3();
+    this._rayDir = new THREE.Vector3();
     this.pointer = new THREE.Vector2(-99, -99);
     this.interactives = [];
     this.hoveredEntry = null;
@@ -405,7 +415,16 @@ export class Engine {
       radius: 17,
       opacityScale: 0
     });
+    applyWorldCurveToMaterial(this.activeWeather.material);
     this.scene.add(this.activeWeather.points);
+  }
+
+  setWorldCurveEnabled(enabled) {
+    this.worldCurveEnabled = Boolean(enabled);
+    if (this.progress) this.progress.set('worldCurveEnabled', this.worldCurveEnabled);
+    if (!this.worldCurveEnabled) {
+      WORLD_CURVE_UNIFORMS.uCurveStrength.value = 0.0;
+    }
   }
 
   /**
@@ -668,13 +687,7 @@ export class Engine {
     if (idx !== -1) this.interactives.splice(idx, 1);
   }
 
-  _raycastInteractives() {
-    if (!this.interactives.length) return null;
-    this.raycaster.setFromCamera(this.pointer, this.camera);
-    const roots = this.interactives.map((e) => e.object3d);
-    const hits = this.raycaster.intersectObjects(roots, true);
-    if (!hits.length) return null;
-
+  _findInteractiveHit(hits) {
     for (const hit of hits) {
       let cur = hit.object;
       while (cur) {
@@ -684,6 +697,51 @@ export class Engine {
       }
     }
     return null;
+  }
+
+  _raycastInteractives() {
+    if (!this.interactives.length) return null;
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const roots = this.interactives.map((e) => e.object3d);
+
+    // When the Animal Crossing world curve is active, trace a 5-segment curved ray so distant curved clicks are spot-on!
+    if (WORLD_CURVE_UNIFORMS.uCurveStrength.value > 0.001) {
+      const origin = this.raycaster.ray.origin;
+      const dir = this.raycaster.ray.direction;
+      const tStops = [0, 10, 22, 36, 54, 84];
+      for (let i = 0; i < tStops.length - 1; i++) {
+        const t0 = tStops[i];
+        const t1 = tStops[i + 1];
+        const x0 = origin.x + dir.x * t0;
+        const z0 = origin.z + dir.z * t0;
+        const y0 = origin.y + dir.y * t0 + computeWorldCurveDrop(x0, z0);
+
+        const x1 = origin.x + dir.x * t1;
+        const z1 = origin.z + dir.z * t1;
+        const y1 = origin.y + dir.y * t1 + computeWorldCurveDrop(x1, z1);
+
+        this._rayP0.set(x0, y0, z0);
+        this._rayP1.set(x1, y1, z1);
+        this._rayDir.subVectors(this._rayP1, this._rayP0);
+        const segLen = this._rayDir.length();
+        if (segLen < 1e-4) continue;
+        this._rayDir.divideScalar(segLen);
+
+        this._curvedRaycaster.near = 0;
+        this._curvedRaycaster.far = segLen;
+        this._curvedRaycaster.set(this._rayP0, this._rayDir);
+        const hits = this._curvedRaycaster.intersectObjects(roots, true);
+        if (hits.length) {
+          const matched = this._findInteractiveHit(hits);
+          if (matched) return matched;
+        }
+      }
+      return null;
+    }
+
+    const hits = this.raycaster.intersectObjects(roots, true);
+    if (!hits.length) return null;
+    return this._findInteractiveHit(hits);
   }
 
   _handleHover() {
