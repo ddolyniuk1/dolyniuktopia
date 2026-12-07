@@ -33,6 +33,8 @@ import { PhysicsShapeBalanceGame } from './PhysicsShapeBalanceGame.js';
 import { PhysicsMarbleRampGame } from './PhysicsMarbleRampGame.js';
 import { HanukkahMenorahGame } from './HanukkahMenorahGame.js';
 import { HanukkahDreidelGame } from './HanukkahDreidelGame.js';
+import { MinecraftVoxelBuilderGame } from './MinecraftVoxelBuilderGame.js';
+import { MinecraftBlockPuzzleGame } from './MinecraftBlockPuzzleGame.js';
 
 /**
  * Add new minigame classes here to register them everywhere automatically:
@@ -45,6 +47,8 @@ export const BUILTIN_GAMES = [
   PhysicsMarbleRampGame,
   HanukkahMenorahGame,
   HanukkahDreidelGame,
+  MinecraftVoxelBuilderGame,
+  MinecraftBlockPuzzleGame,
   GeorgeBananaShareGame,
   GeorgeBananaShopGame,
   GeorgeClockTimeGame,

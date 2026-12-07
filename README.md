@@ -1,6 +1,6 @@
 # Dolyniuktopia 👻🚓🌀🎄
 
-A modular **Three.js 3D educational game arcade** teaching **Math, Counting, Reading, and Shapes & Physics Puzzles** across **35 minigames**, themed around **Physics & Shapes Workshop, Hanukkah Snow Globe Isle, Christmas Snow Globe Isle, Curious George, Numberblocks & Alphablocks, Halloween, Skeletons, Goosebumps, Police, and Avatar / Korra (Metalbenders)**.
+A modular **Three.js 3D educational game arcade** teaching **Math, Counting, Reading, Building, and Shapes & Physics Puzzles** across **37 minigames**, themed around **Minecraft Town, Physics & Shapes Workshop, Hanukkah Snow Globe Isle, Christmas Snow Globe Isle, Curious George, Numberblocks & Alphablocks, Halloween, Skeletons, Goosebumps, Police, and Republic City (Avatar / Korra)**.
 
 Includes **4 difficulty levels** (`Lv 1 Easy`, `Lv 2 Smart` [default], `Lv 3 Master`, `Lv 4 Genius`), **2-Player 3D Split-Screen** games (`WASD` + `Arrow Keys`), a **Procedural Web Audio Ambient Music Engine** with 8 theme-matched soundscapes (auto-following islands/games or user-selectable, with automatic voice ducking), and hands-free **Voice Commands** (`🎤 Voice`) powered by native `SpeechRecognition` in Chrome/Edge and local browser Voice AI (`moonshine-tiny` WebAssembly via [Transformers.js](https://huggingface.co/docs/transformers.js)) in **Firefox**!
 
@@ -21,7 +21,11 @@ Then open `http://localhost:8080` (or deep-link straight into any minigame, e.g.
 
 ---
 
-## Included Minigames (35)
+## Included Minigames (37)
+
+### Minecraft Town Building Puzzles
+- **Voxel Blueprint Builder** (`minecraft-voxel-builder`) — Pick matching Minecraft blocks (wood, planks, stone, brick, glass, leaves, gold, emerald) and build 3D trees, bridges, cottages, watchtowers, and castle gates!
+- **Minecraft Shape Craft** (`minecraft-block-puzzle`) — Rotate and fit 3D Minecraft polyomino voxel pieces to complete every crafting board blueprint!
 
 ### Hanukkah Snow Globe Isle
 - **Menorah Light-Up** (`hanukkah-menorah-math`) — Light the glowing golden Menorah candles for each night of Hanukkah with counting and early addition.

@@ -13,6 +13,7 @@ const DEFAULT_STATE = {
   musicTrack: 'auto',
   graphicsQuality: 'auto', // 'auto' | 'high' | 'balanced' | 'lite'
   worldCurveEnabled: true,
+  character: 'explorer', // 'explorer' | 'minnie'
   starsByGame: {},
   playsByGame: {},
   stickers: [],

@@ -13,9 +13,10 @@ export const AMBIENT_TRACKS = [
   { id: 'hanukkah', name: 'Festival of Lights', emoji: '🕎' },
   { id: 'spooky', name: 'Cozy Spooky Waltz', emoji: '🎃' },
   { id: 'police', name: 'Midnight City Chill', emoji: '🌧️' },
-  { id: 'avatar', name: 'Four Elements Zen', emoji: '🌀' },
+  { id: 'avatar', name: 'Republic City Zen', emoji: '🌀' },
   { id: 'blocks', name: 'Sunny Playroom', emoji: '🧱' },
-  { id: 'george', name: 'Tropical Breeze', emoji: '🌴' }
+  { id: 'george', name: 'Tropical Breeze', emoji: '🌴' },
+  { id: 'minecraft', name: 'Peaceful Overworld', emoji: '⛏️' }
 ];
 
 // MIDI note to Hz helper
@@ -120,7 +121,7 @@ const SOUNDSCAPES = {
     noiseGain: 0.022
   },
   avatar: {
-    name: 'Four Elements Zen',
+    name: 'Republic City Zen',
     chords: [
       [38, 45, 50, 57, 62, 64], // Dsus2
       [43, 50, 55, 59, 62, 67], // Gsus2
@@ -194,6 +195,25 @@ const SOUNDSCAPES = {
     sparkleChance: 0.34,
     noiseType: 'wind',
     noiseGain: 0.013
+  },
+  minecraft: {
+    name: 'Peaceful Overworld',
+    chords: [
+      [48, 55, 60, 64, 67, 71], // Cmaj7
+      [45, 52, 57, 60, 64, 67], // Am7
+      [41, 48, 53, 57, 60, 64], // Fmaj7
+      [43, 50, 55, 59, 62, 67]  // G6
+    ],
+    scale: [60, 62, 64, 67, 69, 71, 72, 74, 76],
+    stepMs: 880,
+    chordBeats: 10,
+    padWave: 'sine',
+    padCutoff: 880,
+    melodyTimbre: 'felt-piano',
+    melodyChance: 0.44,
+    sparkleChance: 0.14,
+    noiseType: 'none',
+    noiseGain: 0
   }
 };
 

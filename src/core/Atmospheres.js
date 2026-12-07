@@ -113,7 +113,7 @@ export const ISLAND_ATMOSPHERES = {
   },
   avatar: {
     id: 'avatar',
-    label: 'Four Elements Spirit Sky',
+    label: 'Republic City Spirit Sky',
     weather: 'none',
     skyTop: 0x092438,
     skyHorizon: 0x1d6a6b,
@@ -240,10 +240,37 @@ export const ISLAND_ATMOSPHERES = {
     rimColor: 0xfde047,
     rimIntensity: 0.72,
     exposure: 1.15
+  },
+  minecraft: {
+    id: 'minecraft',
+    label: 'Sunny Overworld Meadow',
+    weather: 'none',
+    skyTop: 0x2563eb,
+    skyHorizon: 0x93c5fd,
+    skyBottom: 0x38bdf8,
+    fogColor: 0x7dd3fc,
+    fogDensity: 0.0085,
+    seaColor: 0x0284c7,
+    seaEmissive: 0x0369a1,
+    moonColor: 0xfef08a,
+    sunColor: 0xfde047,
+    sunStrength: 0.85,
+    auroraColor: 0x86efac,
+    auroraStrength: 0.0,
+    starOpacity: 0.0,
+    hemiSky: 0xe0f2fe,
+    hemiGround: 0x15803d,
+    hemiIntensity: 1.24,
+    dirColor: 0xfffbeb,
+    dirIntensity: 1.72,
+    rimColor: 0x4ade80,
+    rimIntensity: 0.5,
+    exposure: 1.14
   }
 };
 
 export function inferAtmosphereId(themes = []) {
+  if (themes.includes('minecraft') || themes.includes('voxel') || themes.includes('building')) return 'minecraft';
   if (themes.includes('hanukkah') || themes.includes('menorah') || themes.includes('dreidel')) return 'hanukkah';
   if (themes.includes('physics') || themes.includes('puzzles')) return 'physics';
   if (themes.includes('christmas') || themes.includes('gingerbread') || themes.includes('hot-chocolate')) {

@@ -40,13 +40,13 @@ const ISLAND_DEFS = [
   },
   {
     id: 'avatar',
-    name: 'Avatar & Metalbender Isle',
+    name: 'Republic City',
     baseX: -32,
     baseZ: 22,
-    topColor: 0x1e3a5f,
+    topColor: 0x1c3d52,
     rimColor: 0x0f766e,
-    accent: 0x34d399,
-    signTitle: 'AVATAR & METAL'
+    accent: 0xfbbf24,
+    signTitle: 'REPUBLIC CITY'
   },
   {
     id: 'christmas',
@@ -99,6 +99,16 @@ const ISLAND_DEFS = [
     accent: 0xfacc15,
     signTitle: 'HANUKKAH ISLE',
     snowGlobe: true
+  },
+  {
+    id: 'minecraft',
+    name: 'Minecraft Town',
+    baseX: 35,
+    baseZ: 56,
+    topColor: 0x22c55e,
+    rimColor: 0x78350f,
+    accent: 0x34d399,
+    signTitle: 'MINECRAFT TOWN'
   }
 ];
 
@@ -118,7 +128,9 @@ const BRIDGE_DEFS = [
   { a: 'police', b: 'physics', theme: 'physics' },
   { a: 'christmas', b: 'physics', theme: 'physics' },
   { a: 'spooky', b: 'hanukkah', theme: 'hanukkah' },
-  { a: 'avatar', b: 'hanukkah', theme: 'hanukkah' }
+  { a: 'avatar', b: 'hanukkah', theme: 'hanukkah' },
+  { a: 'blocks', b: 'minecraft', theme: 'minecraft' },
+  { a: 'christmas', b: 'minecraft', theme: 'minecraft' }
 ];
 
 const ISLAND_GAME_ASSIGNMENTS = {
@@ -133,7 +145,7 @@ const ISLAND_GAME_ASSIGNMENTS = {
   'monster-equation-lab': 'spooky',
   // Police Station Isle (1 — compact island demonstrating count-based sizing!)
   'police-phonics-patrol': 'police',
-  // Avatar & Metalbender Isle (6 — Metalbending + Elements!)
+  // Republic City (Avatar / Korra — 6 games)
   'metalbender-vault': 'avatar',
   'meteor-letter-hunt': 'avatar',
   'compound-blends-forge': 'avatar',
@@ -165,7 +177,10 @@ const ISLAND_GAME_ASSIGNMENTS = {
   'physics-marble-ramps': 'physics',
   // Hanukkah Snow Globe Isle (2)
   'hanukkah-menorah-math': 'hanukkah',
-  'hanukkah-dreidel-spin': 'hanukkah'
+  'hanukkah-dreidel-spin': 'hanukkah',
+  // Minecraft Town (2)
+  'minecraft-voxel-builder': 'minecraft',
+  'minecraft-block-puzzle': 'minecraft'
 };
 
 /** Converts a CanvasTexture into a darkened desaturated CanvasTexture (cached for fast 3D filter toggling). */
@@ -210,12 +225,15 @@ function getGrayscaleTexture(origMap) {
  * - Desaturates and darkens 3D game stations that are filtered out
  */
 export class HubWorld {
-  constructor({ engine, registry, audio, onLaunchGame, onNearbyChange = null }) {
+  constructor({ engine, registry, audio, progress = null, onLaunchGame, onNearbyChange = null, onNpcGreet = null }) {
     this.engine = engine;
     this.registry = registry;
     this.audio = audio;
+    this.progress = progress;
     this.onLaunchGame = onLaunchGame;
     this.onNearbyChange = onNearbyChange;
+    this.onNpcGreet = onNpcGreet;
+    this.characterId = progress ? progress.get('character', 'explorer') : 'explorer';
 
     this.group = new THREE.Group();
     this.group.name = 'HubWorld';
@@ -233,6 +251,7 @@ export class HubWorld {
     this._islandWeather = [];
     this._snowGlobes = [];
     this._hanukkahFlames = [];
+    this._npcs = [];
     this._matchedIds = null;
     this.currentIslandId = 'center';
     this._lastAtmoWeights = [{ id: 'center', weight: 1 }];
@@ -248,6 +267,12 @@ export class HubWorld {
     this._unsubKeyDown = null;
     this._camPos = new THREE.Vector3();
     this._camLook = new THREE.Vector3();
+    this._projExplorer = new THREE.Vector3();
+    this._holdPointerActive = false;
+    this._holdPointerId = null;
+    this._holdElapsed = 0;
+    this._holdNdcX = 0;
+    this._holdNdcY = 0;
 
     // Animated shimmering ocean shader under the archipelago with Animal Crossing rolling-horizon curve
     this.seaUniforms = {
@@ -321,6 +346,7 @@ export class HubWorld {
   _assignIslandId(meta) {
     if (ISLAND_GAME_ASSIGNMENTS[meta.id]) return ISLAND_GAME_ASSIGNMENTS[meta.id];
     const themes = meta.themes || [];
+    if (themes.includes('minecraft') || themes.includes('voxel') || themes.includes('building')) return 'minecraft';
     if (themes.includes('hanukkah') || themes.includes('menorah') || themes.includes('dreidel')) return 'hanukkah';
     if (themes.includes('physics') || themes.includes('puzzles')) return 'physics';
     if (themes.includes('george') || themes.includes('bananas')) return 'george';
@@ -349,6 +375,7 @@ export class HubWorld {
     this._islandWeather = [];
     this._snowGlobes = [];
     this._hanukkahFlames = [];
+    this._npcs = [];
     this._islandsById.clear();
     this._bridges = [];
     this._animatedProps = [];
@@ -408,6 +435,10 @@ export class HubWorld {
         );
         x = Math.min(x, -minWest);
         z = 0;
+      } else if (def.id === 'minecraft') {
+        const minZ = Math.max(54, 22 * verticalScale + radii.christmas + radii.minecraft + 10.5);
+        x = Math.max(34, radii.blocks + radii.minecraft + 12.0);
+        z = Math.max(z, minZ);
       } else if (def.id !== 'center') {
         const minRadialDist = centerR + radii[def.id] + 10.5;
         const currDist = Math.hypot(x, z);
@@ -464,6 +495,7 @@ export class HubWorld {
       this.walkableGroup.add(island.group);
       this._islandsById.set(def.id, island);
       this._addIslandDecor(island);
+      this._spawnIslandNPCs(island);
       if (def.snowGlobe) {
         this._addSnowGlobe(island);
       }
@@ -545,15 +577,92 @@ export class HubWorld {
       g.add(badge);
       this._animatedProps.push({ mesh: badge, baseY: 2.1, bobAmp: 0.12, spinSpeed: 0.8 });
     } else if (island.id === 'avatar') {
+      // Republic City (Avatar / Korra) general Avatar landmarks!
+      const goldMat = new THREE.MeshStandardMaterial({
+        color: 0xfbbf24,
+        metalness: 0.72,
+        roughness: 0.25,
+        emissive: 0xd97706,
+        emissiveIntensity: 0.14
+      });
+      const tealStoneMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.55, metalness: 0.18 });
+      const slateMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6, metalness: 0.25 });
+
+      // Central Pro-Bending / Air Temple gold-domed pavilion spire
+      const pavilion = new THREE.Group();
+      const baseTier = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.8, 0.55, 8), slateMat);
+      baseTier.position.y = 0.28;
+      pavilion.add(baseTier);
+      const midTier = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.25, 1.1, 8), tealStoneMat);
+      midTier.position.y = 1.05;
+      midTier.castShadow = true;
+      pavilion.add(midTier);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(1.55, 0.58, 8), goldMat);
+      roof.position.y = 1.86;
+      roof.castShadow = true;
+      pavilion.add(roof);
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.68, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), goldMat);
+      dome.position.y = 2.02;
+      pavilion.add(dome);
+      const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.11, 0.75, 8), goldMat);
+      spire.position.y = 2.82;
+      pavilion.add(spire);
+      g.add(pavilion);
+
+      // Four Elements floating orbs (Water, Earth, Fire, Air) around the center plaza!
+      ['water', 'earth', 'fire', 'air'].forEach((el, idx) => {
+        const a = (idx / 4) * Math.PI * 2 + Math.PI / 4;
+        const orb = MeshFactory.createElementOrb(el);
+        orb.scale.setScalar(0.38);
+        orb.position.set(Math.cos(a) * 2.55, 1.9, Math.sin(a) * 2.55);
+        g.add(orb);
+        this._animatedProps.push({ mesh: orb, baseY: 1.9, bobAmp: 0.16, spinSpeed: 1.1 });
+      });
+
+      // Stylized Art Deco Republic City towers on the inner-back skyline
+      for (const [tx, tz, th] of [[-r * 0.45, -r * 0.46, 3.3], [r * 0.45, -r * 0.46, 2.8]]) {
+        const tower = new THREE.Group();
+        tower.position.set(tx, 0.08, tz);
+        const body = new THREE.Mesh(new THREE.BoxGeometry(1.2, th, 1.2), slateMat);
+        body.position.y = th * 0.5;
+        body.castShadow = true;
+        tower.add(body);
+        const crown = new THREE.Mesh(new THREE.ConeGeometry(0.95, 0.85, 4), goldMat);
+        crown.rotation.y = Math.PI / 4;
+        crown.position.y = th + 0.42;
+        tower.add(crown);
+        // Warm glowing Art Deco windows
+        const winMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+        const win = new THREE.Mesh(new THREE.BoxGeometry(0.32, th * 0.65, 1.24), winMat);
+        win.position.y = th * 0.52;
+        tower.add(win);
+        g.add(tower);
+      }
+
+      // Korra's glowing Spirit Portal ring + beam at the plaza edge
       const portalRing = new THREE.Mesh(
         new THREE.TorusGeometry(1.5, 0.15, 10, 28),
-        new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.75 })
+        new THREE.MeshStandardMaterial({ color: 0x2dd4bf, emissive: 0x14b8a6, emissiveIntensity: 0.7 })
       );
-      portalRing.position.set(0, 1.85, r * 0.72);
+      portalRing.position.set(0, 1.85, r * 0.68);
       g.add(portalRing);
 
-      this._bison = MeshFactory.createSkyBisonBuddy({ scale: 0.72 });
-      this._bison.position.set(island.x, 5.1, island.z);
+      const portalBeam = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.55, 0.95, 4.6, 16, 1, true),
+        new THREE.MeshBasicMaterial({
+          color: 0xfde047,
+          transparent: true,
+          opacity: 0.22,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        })
+      );
+      portalBeam.position.set(0, 2.4, r * 0.68);
+      g.add(portalBeam);
+
+      // Flying Sky Bison Buddy (Appa / Oogi) orbiting over Republic City!
+      this._bison = MeshFactory.createSkyBisonBuddy({ scale: 0.78 });
+      this._bison.position.set(island.x, 5.4, island.z);
       this.worldContentGroup.add(this._bison);
     } else if (island.id === 'christmas') {
       for (const cx of [-r * 0.62, r * 0.62]) {
@@ -625,6 +734,27 @@ export class HubWorld {
       star.position.set(0, 3.55, 0);
       g.add(star);
       this._animatedProps.push({ mesh: star, baseY: 3.55, bobAmp: 0.12, spinSpeed: 0.65 });
+    } else if (island.id === 'minecraft') {
+      // Cozy Minecraft Town Square: Voxel cottage, oak trees, crafting table, & glowing ore blocks!
+      const house = MeshFactory.createVoxelHouse({ scale: 0.88 });
+      house.position.set(0, 0.08, -1.2);
+      g.add(house);
+
+      for (const [tx, tz] of [[-r * 0.56, -r * 0.28], [r * 0.54, -r * 0.42]]) {
+        const tree = MeshFactory.createVoxelTree({ scale: 0.78 });
+        tree.position.set(tx, 0.08, tz);
+        g.add(tree);
+      }
+
+      const craft = MeshFactory.createVoxelBlock('craft', { size: 0.95 });
+      craft.position.set(-2.3, 0.56, 1.4);
+      g.add(craft);
+      const diamond = MeshFactory.createVoxelBlock('diamond', { size: 0.85 });
+      diamond.position.set(2.4, 0.52, 1.5);
+      g.add(diamond);
+      const emerald = MeshFactory.createVoxelBlock('emerald', { size: 0.85 });
+      emerald.position.set(2.4, 1.37, 1.5);
+      g.add(emerald);
     }
 
     // Creative themed island welcome signboard centered right above the heart of every island!
@@ -637,7 +767,8 @@ export class HubWorld {
       blocks: '🧱',
       george: '🍌',
       physics: '🧩',
-      hanukkah: '🕎'
+      hanukkah: '🕎',
+      minecraft: '⛏️'
     };
     const sign = MeshFactory.createBlockTile(island.signTitle, {
       width: 4.5,
@@ -650,13 +781,160 @@ export class HubWorld {
       emoji: islandEmojis[island.id] || '',
       themeStyle: island.id
     });
-    const signY = island.id === 'hanukkah' ? 5.35 : island.id === 'christmas' ? 5.1 : 4.55;
+    const signY = island.id === 'hanukkah' ? 5.35 : island.id === 'christmas' || island.id === 'minecraft' ? 5.15 : 4.55;
     sign.position.set(0, signY, 0);
     sign.traverse((o) => {
       o.raycast = () => {};
     });
     g.add(sign);
     island.sign = sign;
+  }
+
+  /** Spawns friendly wandering & clickable themed NPCs on every island! */
+  _spawnIslandNPCs(island) {
+    const specsByIsland = {
+      center: [
+        {
+          name: 'Mayor Star',
+          emoji: '🎩',
+          greeting: 'Welcome to Dolyniuktopia! Walk across any bridge to explore!',
+          build: () => MeshFactory.createTownNPC({ robeColor: 0x6d28d9, accentColor: 0xfbbf24, hatType: 'tophat', scale: 0.92 })
+        }
+      ],
+      spooky: [
+        {
+          name: 'Bony',
+          emoji: '💀',
+          greeting: 'Rattle rattle! Want to count pumpkins with me?',
+          build: () => MeshFactory.createSkeleton({ scale: 0.85, hatColor: 0x7c3aed })
+        },
+        {
+          name: 'Boo-Buddy',
+          emoji: '👻',
+          greeting: 'Boo! Just kidding, I am a friendly ghost!',
+          floating: true,
+          build: () => MeshFactory.createGhost({ scale: 0.85, color: 0xe0f2fe })
+        }
+      ],
+      police: [
+        {
+          name: 'Officer Badge',
+          emoji: '🚓',
+          greeting: 'All clear in Police Station Isle! Ready for phonics patrol?',
+          build: () => MeshFactory.createTownNPC({ robeColor: 0x1e3a8a, accentColor: 0xfacc15, hatType: 'cap', scale: 0.92 })
+        }
+      ],
+      avatar: [
+        {
+          name: 'Airbender Monk',
+          emoji: '🌀',
+          greeting: 'Yip yip! Welcome to Republic City! Look up at Appa flying!',
+          build: () => MeshFactory.createTownNPC({ robeColor: 0xea580c, accentColor: 0xfacc15, hatType: 'none', scale: 0.9 })
+        },
+        {
+          name: 'Waterbender Pal',
+          emoji: '💧',
+          greeting: 'Balance the Four Elements in Republic City!',
+          build: () => MeshFactory.createTownNPC({ robeColor: 0x0284c7, accentColor: 0xbae6fd, hatType: 'cap', scale: 0.88 })
+        }
+      ],
+      christmas: [
+        {
+          name: 'Frosty',
+          emoji: '⛄',
+          greeting: 'Brrr! Isn\'t our snow globe cozy inside?',
+          build: () => MeshFactory.createSnowman({ scale: 0.78 })
+        }
+      ],
+      hanukkah: [
+        {
+          name: 'Menorah Guide',
+          emoji: '🕎',
+          greeting: 'Happy Hanukkah! Come spin the dreidel and light the Menorah!',
+          build: () => MeshFactory.createTownNPC({ robeColor: 0x1d4ed8, accentColor: 0xfacc15, hatType: 'cap', scale: 0.9 })
+        }
+      ],
+      blocks: [
+        {
+          name: 'Three',
+          emoji: '🧱',
+          greeting: 'Look at me! One, two, three! Let\'s play with blocks!',
+          build: () => MeshFactory.createNumberblock(3, { scale: 0.78, showNumberling: true })
+        }
+      ],
+      george: [
+        {
+          name: 'Yellow Hat Friend',
+          emoji: '👒',
+          greeting: 'George loves counting bananas and telling time!',
+          build: () => MeshFactory.createTownNPC({ robeColor: 0xeab308, accentColor: 0x92400e, hatType: 'cone', scale: 0.9 })
+        }
+      ],
+      physics: [
+        {
+          name: 'Tinker Bot',
+          emoji: '🤖',
+          greeting: 'Beep boop! Let\'s draw shapes and launch the slingshot!',
+          build: () => MeshFactory.createTownNPC({ robeColor: 0x0ea5e9, accentColor: 0xfacc15, hatType: 'cone', isRobot: true, scale: 0.92 })
+        }
+      ],
+      minecraft: [
+        {
+          name: 'Blocky Villager',
+          emoji: '⛏️',
+          greeting: 'Hmm! Welcome to Minecraft Town! Ready to build a voxel house?',
+          build: () => MeshFactory.createVoxelVillager({ scale: 0.92, robeColor: 0x15803d })
+        },
+        {
+          name: 'Fluffy Sheep',
+          emoji: '🐑',
+          greeting: 'Baa! Come craft blocky shapes in Minecraft Town!',
+          build: () => MeshFactory.createVoxelSheep({ scale: 0.88, woolColor: 0xf8fafc })
+        }
+      ]
+    };
+
+    const list = specsByIsland[island.id] || [];
+    const roamR = Math.max(2.2, island.radius - 4.6);
+
+    list.forEach((spec, idx) => {
+      const angle = (idx / Math.max(1, list.length)) * Math.PI * 2 + 0.85;
+      const startR = Math.min(roamR, 2.8 + idx * 1.1);
+      const wx = island.x + Math.cos(angle) * startR;
+      const wz = island.z + Math.sin(angle) * startR;
+
+      const mesh = spec.build();
+      mesh.position.set(wx, spec.floating ? 0.45 : 0.08, wz);
+
+      // Invisible generous click cylinder so kids can tap NPCs effortlessly
+      const hit = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.95, 0.95, 2.2, 10),
+        new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+      );
+      hit.position.y = 1.1;
+      mesh.add(hit);
+
+      this.worldContentGroup.add(mesh);
+
+      const npc = {
+        ...spec,
+        islandId: island.id,
+        homeX: island.x,
+        homeZ: island.z,
+        roamR,
+        x: wx,
+        z: wz,
+        targetX: wx,
+        targetZ: wz,
+        facing: angle + Math.PI,
+        waitTimer: 0.6 + Math.random() * 1.8,
+        walkTime: Math.random() * 6,
+        hopY: 0,
+        hopVel: 0,
+        mesh
+      };
+      this._npcs.push(npc);
+    });
   }
 
   /**
@@ -817,7 +1095,8 @@ export class HubWorld {
       rainbow: { deck: 0x1e40af, rail: 0xfacc15, post: 0xef4444 },
       jungle: { deck: 0x92400e, rail: 0x22c55e, post: 0xfacc15 },
       physics: { deck: 0x0f2a44, rail: 0x38bdf8, post: 0xfacc15 },
-      hanukkah: { deck: 0x1e3a8a, rail: 0xe0f2fe, post: 0xfacc15 }
+      hanukkah: { deck: 0x1e3a8a, rail: 0xe0f2fe, post: 0xfacc15 },
+      minecraft: { deck: 0xb45309, rail: 0x78350f, post: 0x22c55e }
     };
     const pal = paletteMap[theme] || paletteMap.spooky;
 
@@ -901,22 +1180,91 @@ export class HubWorld {
   }
 
   _buildExplorer() {
-    this.explorer = MeshFactory.createExplorerCharacter({ scale: 0.95 });
-    this.explorer.position.copy(this.playerPos);
+    if (this.explorer) {
+      this.group.remove(this.explorer);
+    }
+    this.explorer =
+      this.characterId === 'minnie'
+        ? MeshFactory.createMinnieCharacter({ scale: 0.96 })
+        : MeshFactory.createExplorerCharacter({ scale: 0.95 });
+    this.explorer.position.set(this.playerPos.x, 0.08, this.playerPos.z);
+    applyWorldCurveToObject(this.explorer);
     this.group.add(this.explorer);
 
-    this.targetRing = new THREE.Mesh(
-      new THREE.RingGeometry(1.55, 1.9, 32),
-      new THREE.MeshBasicMaterial({
-        color: 0xfde047,
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0.88
-      })
-    );
-    this.targetRing.rotation.x = -Math.PI / 2;
-    this.targetRing.visible = false;
-    this.group.add(this.targetRing);
+    if (!this.targetRing) {
+      this.targetRing = new THREE.Mesh(
+        new THREE.RingGeometry(1.55, 1.9, 32),
+        new THREE.MeshBasicMaterial({
+          color: 0xfde047,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.88
+        })
+      );
+      this.targetRing.rotation.x = -Math.PI / 2;
+      this.targetRing.visible = false;
+      this.group.add(this.targetRing);
+    }
+  }
+
+  setCharacter(charId) {
+    const next = charId === 'minnie' ? 'minnie' : 'explorer';
+    if (this.characterId === next && this.explorer) return next;
+    this.characterId = next;
+    if (this.progress) {
+      this.progress.set('character', next);
+    }
+    this._buildExplorer();
+    return next;
+  }
+
+  _bindHoldMoveEvents() {
+    const dom = this.engine.renderer.domElement;
+    const updateNdc = (ev) => {
+      const rect = dom.getBoundingClientRect();
+      this._holdNdcX = ((ev.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+      this._holdNdcY = -((ev.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
+    };
+
+    this._onHoldDown = (ev) => {
+      if (!this.active) return;
+      if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+      this._holdPointerActive = true;
+      this._holdPointerId = ev.pointerId;
+      this._holdElapsed = 0;
+      updateNdc(ev);
+    };
+    this._onHoldMove = (ev) => {
+      if (!this._holdPointerActive || ev.pointerId !== this._holdPointerId) return;
+      updateNdc(ev);
+    };
+    this._onHoldUp = (ev) => {
+      if (!this._holdPointerActive) return;
+      if (ev && ev.pointerId !== undefined && ev.pointerId !== this._holdPointerId) return;
+      this._holdPointerActive = false;
+      this._holdPointerId = null;
+      this._holdElapsed = 0;
+    };
+
+    dom.addEventListener('pointerdown', this._onHoldDown);
+    window.addEventListener('pointermove', this._onHoldMove);
+    window.addEventListener('pointerup', this._onHoldUp);
+    window.addEventListener('pointercancel', this._onHoldUp);
+    window.addEventListener('blur', this._onHoldUp);
+  }
+
+  _unbindHoldMoveEvents() {
+    const dom = this.engine.renderer.domElement;
+    if (this._onHoldDown) dom.removeEventListener('pointerdown', this._onHoldDown);
+    if (this._onHoldMove) window.removeEventListener('pointermove', this._onHoldMove);
+    if (this._onHoldUp) {
+      window.removeEventListener('pointerup', this._onHoldUp);
+      window.removeEventListener('pointercancel', this._onHoldUp);
+      window.removeEventListener('blur', this._onHoldUp);
+    }
+    this._holdPointerActive = false;
+    this._holdPointerId = null;
+    this._holdElapsed = 0;
   }
 
   _buildPropForGame(meta) {
@@ -1236,6 +1584,19 @@ export class HubWorld {
         g.add(c1);
         return g;
       }
+      case 'minecraft-voxel-builder':
+        return MeshFactory.createVoxelHouse({ scale: 0.48 });
+      case 'minecraft-block-puzzle': {
+        const g = new THREE.Group();
+        const b1 = MeshFactory.createVoxelBlock('craft', { size: 0.68 });
+        b1.position.set(-0.32, 0.34, 0);
+        const b2 = MeshFactory.createVoxelBlock('emerald', { size: 0.62 });
+        b2.position.set(0.36, 0.31, 0.12);
+        const b3 = MeshFactory.createVoxelBlock('gold', { size: 0.56 });
+        b3.position.set(0, 0.94, 0);
+        g.add(b1, b2, b3);
+        return g;
+      }
       default: {
         const t = MeshFactory.createBlockTile(meta.icon || '⭐', {
           width: 1.4,
@@ -1271,7 +1632,8 @@ export class HubWorld {
       blocks: [Math.PI * 0.06, Math.PI * 0.94],
       george: [-Math.PI * 0.92, -Math.PI * 0.08],
       physics: [-Math.PI * 0.44, Math.PI * 0.44],
-      hanukkah: [Math.PI * 0.62, Math.PI * 1.38]
+      hanukkah: [Math.PI * 0.62, Math.PI * 1.38],
+      minecraft: [-Math.PI * 0.12, Math.PI * 0.68]
     };
     const [a0, a1] = arcMap[island.id] || [0, Math.PI * 1.5];
     if (count === 1) {
@@ -1462,6 +1824,14 @@ export class HubWorld {
       this._clickables.push(entry);
     }
 
+    for (const npc of this._npcs) {
+      const entry = this.engine.registerInteractive(npc.mesh, {
+        hoverScale: 1.08,
+        onClick: () => this._interactWithNPC(npc)
+      });
+      this._clickables.push(entry);
+    }
+
     const groundEntry = this.engine.registerInteractive(this.walkableGroup, {
       hoverScale: 1.0,
       cursor: 'default',
@@ -1476,6 +1846,82 @@ export class HubWorld {
         onClick: (hit) => this._handleGroundClick(hit)
       });
       this._clickables.push(seaEntry);
+    }
+  }
+
+  _interactWithNPC(npc) {
+    if (!npc) return;
+    npc.hopVel = 6.2;
+    npc.waitTimer = 2.6;
+    npc.facing = Math.atan2(this.playerPos.x - npc.x, this.playerPos.z - npc.z);
+    this.audio.playHolidayChime();
+    this.audio.speak(npc.greeting, { interrupt: true });
+    if (this.onNpcGreet) {
+      this.onNpcGreet({ name: npc.name, emoji: npc.emoji, greeting: npc.greeting });
+    }
+  }
+
+  _updateNPCs(dt, elapsed) {
+    for (const npc of this._npcs) {
+      const distPlayer = Math.hypot(this.playerPos.x - npc.x, this.playerPos.z - npc.z);
+      // Skip far-away NPCs (> 65 units) for buttery performance
+      if (distPlayer > 68) continue;
+
+      let walking = false;
+      if (distPlayer < 4.2) {
+        // Pause & face the player warmly when nearby!
+        const wantFace = Math.atan2(this.playerPos.x - npc.x, this.playerPos.z - npc.z);
+        const diff = Math.atan2(Math.sin(wantFace - npc.facing), Math.cos(wantFace - npc.facing));
+        npc.facing += diff * Math.min(1, dt * 6);
+      } else if (npc.waitTimer > 0) {
+        npc.waitTimer -= dt;
+        if (npc.waitTimer <= 0) {
+          const a = Math.random() * Math.PI * 2;
+          const rad = 1.6 + Math.random() * Math.max(1.2, npc.roamR - 1.6);
+          npc.targetX = npc.homeX + Math.cos(a) * rad;
+          npc.targetZ = npc.homeZ + Math.sin(a) * rad;
+        }
+      } else {
+        const dx = npc.targetX - npc.x;
+        const dz = npc.targetZ - npc.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 0.35) {
+          npc.waitTimer = 1.4 + Math.random() * 2.5;
+        } else {
+          const spd = 2.35;
+          npc.x += (dx / dist) * spd * dt;
+          npc.z += (dz / dist) * spd * dt;
+          const wantFace = Math.atan2(dx, dz);
+          const diff = Math.atan2(Math.sin(wantFace - npc.facing), Math.cos(wantFace - npc.facing));
+          npc.facing += diff * Math.min(1, dt * 6);
+          npc.walkTime += dt * 8.5;
+          walking = true;
+        }
+      }
+
+      if (npc.hopY > 0 || npc.hopVel > 0) {
+        npc.hopY += npc.hopVel * dt;
+        npc.hopVel -= 20 * dt;
+        if (npc.hopY <= 0) {
+          npc.hopY = 0;
+          npc.hopVel = 0;
+        }
+      }
+
+      const baseY = npc.floating ? 0.55 + Math.sin(elapsed * 2.4 + npc.homeX) * 0.16 : 0.08;
+      npc.mesh.position.set(npc.x, baseY + npc.hopY, npc.z);
+      npc.mesh.rotation.y = npc.facing;
+
+      const ud = npc.mesh.userData;
+      if (ud && ud.leftLeg && ud.rightLeg) {
+        const sw = walking ? Math.sin(npc.walkTime) * 0.5 : 0;
+        ud.leftLeg.rotation.x = sw;
+        ud.rightLeg.rotation.x = -sw;
+        if (ud.leftArm && ud.rightArm) {
+          ud.leftArm.rotation.x = -sw * 0.7;
+          ud.rightArm.rotation.x = sw * 0.7;
+        }
+      }
     }
   }
 
@@ -1750,6 +2196,7 @@ export class HubWorld {
     this.engine.setCameraView(camPos, camLook, true);
 
     this._registerClickables();
+    this._bindHoldMoveEvents();
 
     if (this._unsubKeyDown) this._unsubKeyDown();
     this._unsubKeyDown = this.engine.onKeyDown((code, ev) => {
@@ -1778,6 +2225,7 @@ export class HubWorld {
       this._unsubKeyDown = null;
     }
     this._unregisterClickables();
+    this._unbindHoldMoveEvents();
     this.engine.setWeather('none', 0, { immediate: true });
     this.engine.scene.remove(this.group);
     if (this.onNearbyChange) this.onNearbyChange(null);
@@ -1799,6 +2247,21 @@ export class HubWorld {
       if (Math.hypot(sx, sz) > 0.12) {
         mx = sx;
         mz = sz;
+      }
+    }
+
+    // Hold Mouse 1 (or hold finger on canvas) to continuously move in the pointer's direction!
+    if (mx === 0 && mz === 0 && this._holdPointerActive) {
+      this._holdElapsed += dt;
+      if (this._holdElapsed >= 0.14) {
+        this._projExplorer.set(this.playerPos.x, 0.85, this.playerPos.z).project(this.engine.camera);
+        const dx = this._holdNdcX - this._projExplorer.x;
+        const dy = this._holdNdcY - this._projExplorer.y;
+        const ndcDist = Math.hypot(dx, dy);
+        if (ndcDist > 0.045) {
+          mx = dx / ndcDist;
+          mz = -dy / ndcDist;
+        }
       }
     }
     let moving = false;
@@ -1960,13 +2423,17 @@ export class HubWorld {
 
     if (this._bison) {
       const avatarIsland = this._islandsById.get('avatar');
-      const ax = avatarIsland ? avatarIsland.x : -18;
-      const az = avatarIsland ? avatarIsland.z : 13;
-      const orbitR = avatarIsland ? avatarIsland.radius * 0.55 : 5.2;
+      const ax = avatarIsland ? avatarIsland.x : -32;
+      const az = avatarIsland ? avatarIsland.z : 22;
+      const orbitR = avatarIsland ? avatarIsland.radius * 0.58 : 6.4;
       const a = elapsed * 0.35;
-      this._bison.position.set(ax + Math.cos(a) * orbitR, 4.9 + Math.sin(elapsed * 1.8) * 0.35, az + Math.sin(a) * orbitR);
-      this._bison.rotation.y = -a + Math.PI / 2;
+      this._bison.position.set(ax + Math.cos(a) * orbitR, 5.4 + Math.sin(elapsed * 1.8) * 0.35, az + Math.sin(a) * orbitR);
+      // Appa's head faces local +X; tangent of (cos a, sin a) is (-sin a, +cos a) -> rotation.y = -a - PI/2!
+      this._bison.rotation.y = -a - Math.PI / 2;
+      this._bison.rotation.x = Math.sin(elapsed * 1.8) * 0.06;
     }
+
+    this._updateNPCs(dt, elapsed);
 
     for (const sk of this._skeletons) {
       if (sk.userData.leftArm && sk.userData.rightArm) {

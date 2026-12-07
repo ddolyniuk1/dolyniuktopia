@@ -81,9 +81,13 @@ function bootstrap() {
     engine,
     registry,
     audio,
+    progress,
     onLaunchGame: launchGame,
     onNearbyChange: (meta) => {
       if (hubOverlay) hubOverlay.setNearbyGame(meta);
+    },
+    onNpcGreet: (info) => {
+      if (hubOverlay) hubOverlay.showNpcGreeting(info);
     }
   });
   hubOverlay = new HubOverlay({

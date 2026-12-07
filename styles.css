@@ -357,6 +357,11 @@ body {
   border-color: rgba(94, 234, 212, 0.65);
 }
 
+.char-cycle-btn.minnie-active {
+  background: linear-gradient(135deg, #be185d, #e11d48);
+  border-color: #fda4af;
+}
+
 .hub-music-btn.music-off,
 .hud-music-btn.music-off {
   background: rgba(51, 65, 85, 0.82);
@@ -424,6 +429,16 @@ body {
 }
 .game-card[data-theme='hanukkah'] .game-card-title {
   background: linear-gradient(180deg, #ffffff 0%, #fef08a 58%, #93c5fd 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.game-card[data-theme='minecraft'] {
+  background: linear-gradient(180deg, #16a34a 0%, #15803d 20%, #78350f 21%, #451a03 100%);
+  border-color: #4ade80;
+}
+.game-card[data-theme='minecraft'] .game-card-title {
+  background: linear-gradient(180deg, #ffffff 0%, #dcfce7 55%, #fde047 100%);
   -webkit-background-clip: text;
   background-clip: text;
 }
@@ -660,6 +675,20 @@ body {
 .game-hud[data-theme='hanukkah'] .hud-prompt-card {
   background: linear-gradient(135deg, rgba(30, 58, 138, 0.94), rgba(15, 23, 42, 0.94));
   border-color: #facc15;
+}
+
+.game-hud[data-theme='minecraft'] .hud-center-meta {
+  background: linear-gradient(180deg, rgba(22, 163, 74, 0.95) 0%, rgba(120, 53, 15, 0.95) 45%, rgba(69, 26, 3, 0.95) 100%);
+  border-color: #4ade80;
+}
+.game-hud[data-theme='minecraft'] .game-badge-title {
+  background: linear-gradient(180deg, #ffffff 0%, #dcfce7 55%, #fde047 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.game-hud[data-theme='minecraft'] .hud-prompt-card {
+  background: linear-gradient(135deg, rgba(21, 128, 61, 0.94), rgba(69, 26, 3, 0.94));
+  border-color: #4ade80;
 }
 
 .game-hud[data-theme='police'] .hud-center-meta {

@@ -33,6 +33,7 @@ export class HubOverlay {
         </button>
         <div class="hub-actions">
           <div class="star-counter-pill" title="Total Stars Earned">⭐ <span class="total-stars-num">0</span></div>
+          <button class="big-pill-btn char-cycle-btn" type="button" title="Switch Character (Explorer / Minnie)">🧢 <span class="btn-label">Explorer</span></button>
           <div class="music-pill-group">
             <button class="big-pill-btn hub-music-btn" type="button" title="Toggle Ambient Music">🎶 <span class="btn-label">Music</span></button>
             <button class="big-pill-btn hub-music-next-btn" type="button" title="Switch Ambient Soundscape">⏭️</button>
@@ -61,7 +62,7 @@ export class HubOverlay {
         </div>
 
         <section class="hub-dock hidden">
-          <div class="hub-tip-pill">🕹️ Walk: WASD / Arrows or Click Ground • Space: Jump • 🎤 Voice: Click Voice & speak!</div>
+          <div class="hub-tip-pill">🕹️ Walk: Hold Click / WASD / Arrows • Space: Jump • 🎀 Tap Character to Switch!</div>
           <div class="hub-filters-row">
             <div class="filter-group category-filters">
               <button class="filter-chip active" data-cat="all" type="button">🌟 All</button>
@@ -78,6 +79,7 @@ export class HubOverlay {
               <button class="filter-chip" data-theme="avatar" type="button">🌀 Avatar</button>
               <button class="filter-chip" data-theme="christmas" type="button">🎄 Christmas</button>
               <button class="filter-chip" data-theme="hanukkah" type="button">🕎 Hanukkah</button>
+              <button class="filter-chip" data-theme="minecraft" type="button">⛏️ Minecraft</button>
               <button class="filter-chip" data-theme="blocks" type="button">🧱 Blocks</button>
               <button class="filter-chip" data-theme="george" type="button">🍌 George</button>
             </div>
@@ -98,6 +100,13 @@ export class HubOverlay {
         <div class="modal-header">
           <h2>⚙️ Grown-Up Controls</h2>
           <button class="big-pill-btn close-settings-btn" type="button">✖ Close</button>
+        </div>
+        <div class="settings-section">
+          <label class="settings-label">Choose Character</label>
+          <div class="difficulty-pills character-pills">
+            <button class="diff-btn char-btn" data-char="explorer" type="button">🧢 Explorer Buddy</button>
+            <button class="diff-btn char-btn" data-char="minnie" type="button">🎀 Polka Mouse</button>
+          </div>
         </div>
         <div class="settings-section">
           <label class="settings-label">Learning Difficulty</label>
@@ -147,6 +156,7 @@ export class HubOverlay {
     this.dockEl = this.root.querySelector('.hub-dock');
     this.dockToggleBtn = this.root.querySelector('.dock-toggle-btn');
     this.expandBtn = this.root.querySelector('.expand-btn');
+    this.charCycleBtn = this.root.querySelector('.char-cycle-btn');
     this.levelCycleBtn = this.root.querySelector('.level-cycle-btn');
     this.hubMusicBtn = this.root.querySelector('.hub-music-btn');
     this.hubMusicNextBtn = this.root.querySelector('.hub-music-next-btn');
@@ -177,6 +187,20 @@ export class HubOverlay {
     this.root.querySelector('.academy-logo-btn').addEventListener('click', () => {
       this.audio.playClick();
       this.audio.speak('Welcome to Dolyniuktopia! Tap a game to play and learn!', { interrupt: true });
+    });
+
+    this.charCycleBtn.addEventListener('click', () => {
+      this.charCycleBtn.blur();
+      const cur = this.progress.get('character', 'explorer');
+      const next = cur === 'minnie' ? 'explorer' : 'minnie';
+      if (this.hubWorld && this.hubWorld.setCharacter) {
+        this.hubWorld.setCharacter(next);
+      } else {
+        this.progress.set('character', next);
+      }
+      this.audio.playHolidayChime();
+      this.audio.speak(next === 'minnie' ? 'Polka Mouse!' : 'Explorer Buddy!', { interrupt: true });
+      this._syncSettingsUI();
     });
 
     this.levelCycleBtn.addEventListener('click', () => {
@@ -273,7 +297,20 @@ export class HubOverlay {
       this.expandBtn.textContent = this.drawerExpanded ? '⬇️ Compact' : '⬆️ All Grid';
     });
 
-    this.settingsModal.querySelectorAll('.diff-btn').forEach((btn) => {
+    this.settingsModal.querySelectorAll('.char-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = btn.dataset.char;
+        if (this.hubWorld && this.hubWorld.setCharacter) {
+          this.hubWorld.setCharacter(next);
+        } else {
+          this.progress.set('character', next);
+        }
+        this.audio.playHolidayChime();
+        this._syncSettingsUI();
+      });
+    });
+
+    this.settingsModal.querySelectorAll('.diff-btn[data-diff]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.audio.playClick();
         this.progress.set('difficulty', Number(btn.dataset.diff));
@@ -345,9 +382,14 @@ export class HubOverlay {
 
   _syncSettingsUI() {
     const diff = this.progress.get('difficulty', 1);
-    this.settingsModal.querySelectorAll('.diff-btn').forEach((b) => {
+    const charId = this.progress.get('character', 'explorer');
+    this.settingsModal.querySelectorAll('.diff-btn[data-diff]').forEach((b) => {
       b.classList.toggle('active', Number(b.dataset.diff) === diff);
     });
+    this.settingsModal.querySelectorAll('.char-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.char === charId);
+    });
+    this._syncCharBtn();
     const voice = this.progress.get('voiceEnabled', true);
     const sfx = this.progress.get('sfxEnabled', true);
     const music = this.audio.musicEnabled;
@@ -365,6 +407,15 @@ export class HubOverlay {
       b.classList.toggle('active', b.dataset.quality === quality);
     });
     this._syncMusicBtn();
+  }
+
+  _syncCharBtn() {
+    if (!this.charCycleBtn) return;
+    const isMinnie = this.progress.get('character', 'explorer') === 'minnie';
+    this.charCycleBtn.classList.toggle('minnie-active', isMinnie);
+    this.charCycleBtn.innerHTML = isMinnie
+      ? '🎀 <span class="btn-label">Minnie</span>'
+      : '🧢 <span class="btn-label">Explorer</span>';
   }
 
   _bindMobileControls() {
@@ -452,6 +503,7 @@ export class HubOverlay {
       4: '🧠 Lv 4: Genius'
     };
     this.levelCycleBtn.textContent = diffNames[diff] || diffNames[2];
+    this._syncCharBtn();
     this._syncMusicBtn();
     this.renderCards();
   }
@@ -466,6 +518,18 @@ export class HubOverlay {
     this.nearbyGameId = meta.id;
     this.nearbyPill.textContent = `🎮 Press E or Enter to play ${meta.icon} ${meta.title}!`;
     this.nearbyPill.classList.remove('hidden');
+  }
+
+  showNpcGreeting({ name, emoji, greeting }) {
+    if (!this.voicePill) return;
+    this.voicePill.textContent = `${emoji || '💬'} ${name}: "${greeting}"`;
+    this.voicePill.classList.remove('hidden');
+    if (this._npcToastTimer) window.clearTimeout(this._npcToastTimer);
+    this._npcToastTimer = window.setTimeout(() => {
+      if (this.voicePill.textContent.includes(`${name}:`)) {
+        this.voicePill.classList.add('hidden');
+      }
+    }, 3600);
   }
 
   renderCards() {

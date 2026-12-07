@@ -197,6 +197,45 @@ export const MeshFactory = {
       textStrokeColor = '#0c1938';
       subPillBg = 'rgba(250, 204, 21, 0.28)';
       subPillFg = '#fef9c3';
+    } else if (themeStyle === 'minecraft') {
+      // Iconic Minecraft pixel-block grass top + warm oak-wood/dirt blocky plaque!
+      ctx.fillStyle = '#5c3a21';
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle blocky earth pixel mosaic
+      const pxSize = Math.max(12, Math.round(h * 0.11));
+      for (let py = 0; py < h; py += pxSize) {
+        for (let px = 0; px < w; px += pxSize) {
+          const hash = ((px * 31 + py * 17) % 11);
+          if (py < pxSize * 1.4 || (py < pxSize * 2.2 && hash % 2 === 0)) {
+            ctx.fillStyle = hash % 3 === 0 ? '#16a34a' : hash % 2 === 0 ? '#22c55e' : '#4ade80';
+          } else {
+            ctx.fillStyle = hash % 4 === 0 ? '#78350f' : hash % 3 === 0 ? '#6b4226' : '#5c3a21';
+          }
+          ctx.fillRect(px, py, pxSize + 1, pxSize + 1);
+        }
+      }
+
+      // Dark inner plaque recessed panel so title text is ultra-crisp!
+      ctx.fillStyle = 'rgba(28, 25, 23, 0.56)';
+      ctx.fillRect(pad * 1.1, pad * 1.35, w - pad * 2.2, h - pad * 2.5);
+
+      // Blocky stone & emerald pixel corner trim
+      ctx.strokeStyle = '#a8a29e';
+      ctx.lineWidth = Math.max(5, h * 0.05);
+      ctx.strokeRect(pad * 0.7, pad * 0.7, w - pad * 1.4, h - pad * 1.4);
+
+      ctx.fillStyle = '#34d399';
+      const sq = Math.max(8, h * 0.08);
+      for (const [cx, cy] of [[pad * 0.7, pad * 0.7], [w - pad * 0.7 - sq, pad * 0.7], [pad * 0.7, h - pad * 0.7 - sq], [w - pad * 0.7 - sq, h - pad * 0.7 - sq]]) {
+        ctx.fillRect(cx, cy, sq, sq);
+      }
+
+      textGradientStops = ['#ffffff', '#dcfce7', '#fde047'];
+      textGlowColor = 'rgba(52, 211, 153, 0.55)';
+      textStrokeColor = '#1c1917';
+      subPillBg = 'rgba(22, 163, 74, 0.75)';
+      subPillFg = '#fef9c3';
     } else if (themeStyle === 'police') {
       // Brushed navy steel + gold badge chevrons + red/blue beacon corners
       const g = ctx.createLinearGradient(0, 0, w, h);
@@ -1695,6 +1734,209 @@ export const MeshFactory = {
   },
 
   /**
+   * Builds a cute female Minnie-Mouse-inspired 3D character with iconic round mouse ears,
+   * oversized pink polka-dot hair bow, flared polka-dot dress, white gloves, bow shoes, and bouncy tail!
+   */
+  createMinnieCharacter({ scale = 1 } = {}) {
+    const group = new THREE.Group();
+    const rig = new THREE.Group();
+    group.add(rig);
+
+    // Crisp procedural polka-dot fabric texture for her dress & bow
+    const dotCanvas = document.createElement('canvas');
+    dotCanvas.width = 128;
+    dotCanvas.height = 128;
+    const dctx = dotCanvas.getContext('2d');
+    dctx.fillStyle = '#e11d48';
+    dctx.fillRect(0, 0, 128, 128);
+    dctx.fillStyle = '#ffffff';
+    for (let row = 0; row < 4; row++) {
+      for (let col = 0; col < 4; col++) {
+        const x = col * 32 + (row % 2 === 0 ? 16 : 0);
+        const y = row * 32 + 16;
+        dctx.beginPath();
+        dctx.arc(x, y, 8.5, 0, Math.PI * 2);
+        dctx.fill();
+      }
+    }
+    const polkaTex = new THREE.CanvasTexture(dotCanvas);
+    polkaTex.colorSpace = THREE.SRGBColorSpace;
+    polkaTex.wrapS = THREE.RepeatWrapping;
+    polkaTex.wrapT = THREE.RepeatWrapping;
+    polkaTex.repeat.set(2.5, 1.6);
+
+    const furMat = new THREE.MeshStandardMaterial({ color: 0x1e1b2e, roughness: 0.5 });
+    const faceMat = new THREE.MeshStandardMaterial({ color: 0xffe4c4, roughness: 0.55 });
+    const dressMat = new THREE.MeshStandardMaterial({ map: polkaTex, roughness: 0.42 });
+    const pinkMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.35 });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 });
+    const shoeMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.32, metalness: 0.12 });
+    const cheekMat = new THREE.MeshBasicMaterial({ color: 0xfb7185 });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+
+    // Legs + cute cartoon yellow bow shoes
+    const makeLeg = (sx) => {
+      const legGroup = new THREE.Group();
+      legGroup.position.set(sx, 0.52, 0);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.08, 0.44, 10), furMat);
+      leg.position.y = -0.22;
+      leg.castShadow = true;
+      legGroup.add(leg);
+
+      const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), shoeMat);
+      shoe.scale.set(0.95, 0.65, 1.35);
+      shoe.position.set(0, -0.44, 0.07);
+      shoe.castShadow = true;
+      legGroup.add(shoe);
+
+      const shoeBow = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.06), pinkMat);
+      shoeBow.position.set(0, -0.35, 0.17);
+      legGroup.add(shoeBow);
+      return legGroup;
+    };
+    const leftLeg = makeLeg(-0.16);
+    const rightLeg = makeLeg(0.16);
+    rig.add(leftLeg, rightLeg);
+
+    // Flared polka-dot skirt + ruffled white petticoat trim + bodice
+    const skirt = new THREE.Mesh(new THREE.ConeGeometry(0.56, 0.62, 20), dressMat);
+    skirt.position.y = 0.72;
+    skirt.castShadow = true;
+    rig.add(skirt);
+
+    const ruffle = new THREE.Mesh(new THREE.TorusGeometry(0.53, 0.065, 8, 24), whiteMat);
+    ruffle.rotation.x = Math.PI / 2;
+    ruffle.position.y = 0.43;
+    rig.add(ruffle);
+
+    const bodice = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.34, 14), furMat);
+    bodice.position.y = 1.12;
+    bodice.castShadow = true;
+    rig.add(bodice);
+
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.055, 8, 18), whiteMat);
+    collar.rotation.x = Math.PI / 2;
+    collar.position.y = 1.26;
+    rig.add(collar);
+
+    // Slender arms + cute puffed sleeves + white cartoon gloves!
+    const makeArm = (sx) => {
+      const armGroup = new THREE.Group();
+      armGroup.position.set(sx * 0.32, 1.18, 0);
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 10), dressMat);
+      puff.castShadow = true;
+      armGroup.add(puff);
+
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.06, 0.44, 10), furMat);
+      arm.position.set(sx * 0.1, -0.22, 0);
+      arm.rotation.z = sx * -0.24;
+      arm.castShadow = true;
+      armGroup.add(arm);
+
+      const glove = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 10), whiteMat);
+      glove.position.set(sx * 0.16, -0.44, 0.03);
+      glove.castShadow = true;
+      armGroup.add(glove);
+      return armGroup;
+    };
+    const leftArm = makeArm(-1);
+    const rightArm = makeArm(1);
+    rig.add(leftArm, rightArm);
+
+    // Cute curved mouse tail behind skirt
+    const tail = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.032, 6, 14, Math.PI * 1.1), furMat);
+    tail.position.set(0, 0.56, -0.45);
+    tail.rotation.y = Math.PI / 2;
+    tail.rotation.z = -0.35;
+    rig.add(tail);
+
+    // Mouse Head
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 18, 16), furMat);
+    head.position.y = 1.58;
+    head.castShadow = true;
+    rig.add(head);
+
+    // Sweet cream face & muzzle
+    const faceMask = new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 14), faceMat);
+    faceMask.scale.set(0.95, 0.88, 0.65);
+    faceMask.position.set(0, 1.54, 0.18);
+    rig.add(faceMask);
+
+    const snout = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 12), faceMat);
+    snout.scale.set(1.1, 0.78, 1.0);
+    snout.position.set(0, 1.46, 0.34);
+    rig.add(snout);
+
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 10), eyeMat);
+    nose.scale.set(1.15, 0.85, 0.9);
+    nose.position.set(0, 1.5, 0.48);
+    rig.add(nose);
+
+    // Expressive eyes + eyelashes + rosy cheeks
+    for (const sx of [-1, 1]) {
+      const eyeWhite = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 10), whiteMat);
+      eyeWhite.scale.set(0.82, 1.18, 0.5);
+      eyeWhite.position.set(sx * 0.11, 1.62, 0.33);
+      rig.add(eyeWhite);
+
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), eyeMat);
+      pupil.scale.set(0.85, 1.15, 0.6);
+      pupil.position.set(sx * 0.11, 1.61, 0.37);
+      rig.add(pupil);
+
+      // Cute tilted eyelash accent
+      const lash = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.02, 0.02), eyeMat);
+      lash.position.set(sx * 0.17, 1.7, 0.35);
+      lash.rotation.z = sx * 0.45;
+      rig.add(lash);
+
+      const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), cheekMat);
+      cheek.scale.set(1.1, 0.7, 0.4);
+      cheek.position.set(sx * 0.21, 1.5, 0.31);
+      rig.add(cheek);
+    }
+
+    // Iconic big round mouse ears!
+    for (const sx of [-1, 1]) {
+      const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.09, 20), furMat);
+      ear.rotation.x = Math.PI / 2;
+      ear.rotation.z = sx * -0.18;
+      ear.position.set(sx * 0.36, 1.98, -0.02);
+      ear.castShadow = true;
+      rig.add(ear);
+    }
+
+    // Oversized pink polka-dot hair bow perched right between the ears!
+    const bowGroup = new THREE.Group();
+    bowGroup.position.set(0, 1.97, 0.08);
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), dressMat);
+    knot.scale.set(1.0, 0.9, 0.8);
+    bowGroup.add(knot);
+    for (const sx of [-1, 1]) {
+      const loop = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 12), dressMat);
+      loop.scale.set(1.15, 0.82, 0.55);
+      loop.position.set(sx * 0.23, 0.04, 0);
+      loop.rotation.z = sx * 0.22;
+      loop.castShadow = true;
+      bowGroup.add(loop);
+    }
+    rig.add(bowGroup);
+
+    // Soft ground shadow ring
+    const shadow = new THREE.Mesh(
+      new THREE.CircleGeometry(0.48, 20),
+      new THREE.MeshBasicMaterial({ color: 0x020617, transparent: true, opacity: 0.42 })
+    );
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.y = 0.05;
+    group.add(shadow);
+
+    group.userData = { rig, leftLeg, rightLeg, leftArm, rightArm, shadow };
+    group.scale.setScalar(scale);
+    return group;
+  },
+
+  /**
    * Builds a 3D Numberblocks-inspired character (1–20+) with show-accurate colors,
    * stacked unit cubes, Square/Octoblock/Ten-block shapes, cartoon face, and floating Numberling!
    */
@@ -2390,6 +2632,373 @@ export const MeshFactory = {
       return new THREE.Mesh(geo, mat);
     };
     group.add(makeTri(false), makeTri(true));
+    group.scale.setScalar(scale);
+    return group;
+  },
+
+  /** Creates a crisp Minecraft-style procedural pixel-art voxel texture (cached by kind). */
+  _getVoxelTexture(kind) {
+    if (!this._voxelTexCache) this._voxelTexCache = new Map();
+    if (this._voxelTexCache.has(kind)) return this._voxelTexCache.get(kind);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    const palettes = {
+      grass_top: ['#22c55e', '#16a34a', '#4ade80', '#15803d'],
+      grass_side: ['#78350f', '#6b4226', '#5c3a21', '#854d0e'],
+      dirt: ['#78350f', '#6b4226', '#5c3a21', '#854d0e'],
+      wood: ['#7c2d12', '#6b3416', '#582810', '#8b4513'],
+      plank: ['#d97706', '#b45309', '#c26912', '#e08b1b'],
+      stone: ['#94a3b8', '#64748b', '#788598', '#475569'],
+      brick: ['#b91c1c', '#991b1b', '#c82d2d', '#7f1d1d'],
+      gold: ['#facc15', '#eab308', '#fde047', '#ca8a04'],
+      diamond: ['#64748b', '#475569', '#38bdf8', '#22d3ee'],
+      emerald: ['#64748b', '#475569', '#10b981', '#34d399'],
+      leaves: ['#15803d', '#166534', '#22c55e', '#14532d'],
+      glass: ['#bae6fd', '#e0f2fe', '#7dd3fc', '#ffffff'],
+      craft: ['#b45309', '#92400e', '#d97706', '#78350f']
+    };
+    const pal = palettes[kind] || palettes.stone;
+
+    for (let y = 0; y < 8; y++) {
+      for (let x = 0; x < 8; x++) {
+        const h = (x * 13 + y * 29 + x * y * 7) % 13;
+        let col = pal[h % pal.length];
+        if (kind === 'grass_side') {
+          if (y < 2 || (y === 2 && h % 2 === 0)) {
+            col = h % 2 === 0 ? '#22c55e' : '#4ade80';
+          }
+        } else if (kind === 'plank') {
+          col = y % 2 === 0 ? pal[0] : pal[1];
+          if (y === 3 || y === 7) col = '#78350f';
+        } else if (kind === 'brick') {
+          const isMortar = y % 2 === 1 || (x + (Math.floor(y / 2) % 2) * 2) % 4 === 0;
+          col = isMortar ? '#e2e8f0' : pal[h % 3];
+        } else if (kind === 'diamond' || kind === 'emerald') {
+          const isOre = (x === 2 && y === 2) || (x === 3 && y === 2) || (x === 5 && y === 4) || (x === 2 && y === 5) || (x === 5 && y === 5);
+          col = isOre ? pal[2 + (h % 2)] : pal[h % 2];
+        } else if (kind === 'glass') {
+          const isBorder = x === 0 || y === 0 || x === 7 || y === 7;
+          const isGlint = (x === 2 && y === 2) || (x === 3 && y === 1);
+          col = isBorder ? '#38bdf8' : isGlint ? '#ffffff' : '#bae6fd';
+        } else if (kind === 'craft') {
+          const isGrid = x === 0 || y === 0 || x === 7 || y === 7 || x === 3 || x === 5 || y === 3 || y === 5;
+          col = isGrid ? '#451a03' : pal[h % 3];
+        }
+        ctx.fillStyle = col;
+        ctx.fillRect(x * 8, y * 8, 8, 8);
+      }
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    tex.needsUpdate = true;
+    this._voxelTexCache.set(kind, tex);
+    return tex;
+  },
+
+  createVoxelBlock(kind = 'grass', { size = 1.0 } = {}) {
+    const geo = new THREE.BoxGeometry(size, size, size);
+    if (kind === 'grass') {
+      const topMat = new THREE.MeshStandardMaterial({ map: this._getVoxelTexture('grass_top'), roughness: 0.78 });
+      const sideMat = new THREE.MeshStandardMaterial({ map: this._getVoxelTexture('grass_side'), roughness: 0.82 });
+      const botMat = new THREE.MeshStandardMaterial({ map: this._getVoxelTexture('dirt'), roughness: 0.88 });
+      const m = new THREE.Mesh(geo, [sideMat, sideMat, topMat, botMat, sideMat, sideMat]);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      return m;
+    }
+    const isGlass = kind === 'glass';
+    const mat = new THREE.MeshStandardMaterial({
+      map: this._getVoxelTexture(kind),
+      roughness: isGlass ? 0.15 : kind === 'gold' || kind === 'diamond' ? 0.28 : 0.75,
+      metalness: kind === 'gold' ? 0.65 : kind === 'diamond' ? 0.35 : 0.05,
+      transparent: isGlass,
+      opacity: isGlass ? 0.68 : 1.0
+    });
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = !isGlass;
+    m.receiveShadow = true;
+    return m;
+  },
+
+  createVoxelTree({ scale = 1 } = {}) {
+    const group = new THREE.Group();
+    for (let y = 0; y < 3; y++) {
+      const trunk = this.createVoxelBlock('wood', { size: 0.72 });
+      trunk.position.y = 0.36 + y * 0.72;
+      group.add(trunk);
+    }
+    const leafCoords = [
+      [-1, 3, -1], [0, 3, -1], [1, 3, -1],
+      [-1, 3, 0], [0, 3, 0], [1, 3, 0],
+      [-1, 3, 1], [0, 3, 1], [1, 3, 1],
+      [-1, 4, 0], [1, 4, 0], [0, 4, -1], [0, 4, 1], [0, 4, 0]
+    ];
+    for (const [lx, ly, lz] of leafCoords) {
+      const lf = this.createVoxelBlock('leaves', { size: 0.72 });
+      lf.position.set(lx * 0.72, 0.36 + ly * 0.72, lz * 0.72);
+      group.add(lf);
+    }
+    group.scale.setScalar(scale);
+    return group;
+  },
+
+  createVoxelHouse({ scale = 1 } = {}) {
+    const group = new THREE.Group();
+    const s = 0.68;
+    // Stone base + oak walls
+    const base = new THREE.Mesh(
+      new THREE.BoxGeometry(s * 4, s * 1.1, s * 3.4),
+      new THREE.MeshStandardMaterial({ map: this._getVoxelTexture('stone'), roughness: 0.8 })
+    );
+    base.position.y = s * 0.55;
+    base.castShadow = true;
+    group.add(base);
+
+    const walls = new THREE.Mesh(
+      new THREE.BoxGeometry(s * 3.8, s * 2.2, s * 3.2),
+      new THREE.MeshStandardMaterial({ map: this._getVoxelTexture('plank'), roughness: 0.75 })
+    );
+    walls.position.y = s * 2.15;
+    walls.castShadow = true;
+    group.add(walls);
+
+    // Door & glass windows
+    const door = new THREE.Mesh(
+      new THREE.BoxGeometry(s * 0.9, s * 1.65, 0.12),
+      new THREE.MeshStandardMaterial({ color: 0x582810, roughness: 0.8 })
+    );
+    door.position.set(0, s * 1.3, s * 1.64);
+    group.add(door);
+
+    for (const wx of [-s * 1.15, s * 1.15]) {
+      const win = this.createVoxelBlock('glass', { size: s * 0.75 });
+      win.position.set(wx, s * 2.25, s * 1.56);
+      group.add(win);
+    }
+
+    // Stepped voxel roof
+    for (let tier = 0; tier < 3; tier++) {
+      const roof = new THREE.Mesh(
+        new THREE.BoxGeometry(s * (4.4 - tier * 1.0), s * 0.55, s * (3.8 - tier * 0.75)),
+        new THREE.MeshStandardMaterial({ map: this._getVoxelTexture('brick'), roughness: 0.75 })
+      );
+      roof.position.y = s * (3.45 + tier * 0.55);
+      roof.castShadow = true;
+      group.add(roof);
+    }
+
+    // Warm glowing Minecraft torch beside the door!
+    const torchStick = new THREE.Mesh(
+      new THREE.BoxGeometry(0.1, 0.42, 0.1),
+      new THREE.MeshStandardMaterial({ color: 0x78350f })
+    );
+    torchStick.position.set(s * 0.72, s * 1.75, s * 1.74);
+    group.add(torchStick);
+    const torchFlame = new THREE.Mesh(
+      new THREE.BoxGeometry(0.14, 0.14, 0.14),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a })
+    );
+    torchFlame.position.set(s * 0.72, s * 2.02, s * 1.74);
+    group.add(torchFlame);
+
+    group.scale.setScalar(scale);
+    return group;
+  },
+
+  /** Blocky Minecraft-style Villager NPC with walking rig. */
+  createVoxelVillager({ scale = 1, robeColor = 0x15803d } = {}) {
+    const group = new THREE.Group();
+    const rig = new THREE.Group();
+    group.add(rig);
+
+    const robeMat = new THREE.MeshStandardMaterial({ color: robeColor, roughness: 0.7 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xe6b89c, roughness: 0.65 });
+    const pantsMat = new THREE.MeshStandardMaterial({ color: 0x44403c, roughness: 0.8 });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x10b981 });
+
+    const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.56, 0.24), pantsMat);
+    leftLeg.position.set(-0.14, 0.28, 0);
+    leftLeg.castShadow = true;
+    const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.56, 0.24), pantsMat);
+    rightLeg.position.set(0.14, 0.28, 0);
+    rightLeg.castShadow = true;
+    rig.add(leftLeg, rightLeg);
+
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.76, 0.36), robeMat);
+    torso.position.y = 0.94;
+    torso.castShadow = true;
+    rig.add(torso);
+
+    const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.56, 0.22), robeMat);
+    leftArm.position.set(-0.4, 0.94, 0.08);
+    leftArm.rotation.x = -0.35;
+    leftArm.castShadow = true;
+    const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.56, 0.22), robeMat);
+    rightArm.position.set(0.4, 0.94, 0.08);
+    rightArm.rotation.x = -0.35;
+    rightArm.castShadow = true;
+    rig.add(leftArm, rightArm);
+
+    // Tall blocky villager head + iconic big nose!
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.62, 0.48), skinMat);
+    head.position.y = 1.64;
+    head.castShadow = true;
+    rig.add(head);
+
+    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.26, 0.18), skinMat);
+    nose.position.set(0, 1.54, 0.29);
+    rig.add(nose);
+
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.07, 0.04), pantsMat);
+    brow.position.set(0, 1.72, 0.25);
+    rig.add(brow);
+
+    for (const ex of [-0.12, 0.12]) {
+      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.08, 0.03), eyeMat);
+      eye.position.set(ex, 1.64, 0.25);
+      rig.add(eye);
+    }
+
+    group.userData = { rig, leftLeg, rightLeg, leftArm, rightArm };
+    group.scale.setScalar(scale);
+    return group;
+  },
+
+  /** Adorable blocky Minecraft-style wandering Sheep NPC. */
+  createVoxelSheep({ scale = 1, woolColor = 0xf8fafc } = {}) {
+    const group = new THREE.Group();
+    const rig = new THREE.Group();
+    group.add(rig);
+
+    const woolMat = new THREE.MeshStandardMaterial({ color: woolColor, roughness: 0.85 });
+    const faceMat = new THREE.MeshStandardMaterial({ color: 0xfde2d2, roughness: 0.7 });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.64, 1.05), woolMat);
+    body.position.y = 0.74;
+    body.castShadow = true;
+    rig.add(body);
+
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.46, 0.5), faceMat);
+    head.position.set(0, 0.92, 0.66);
+    head.castShadow = true;
+    rig.add(head);
+
+    const woolCap = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, 0.46), woolMat);
+    woolCap.position.set(0, 1.12, 0.62);
+    rig.add(woolCap);
+
+    for (const ex of [-0.14, 0.14]) {
+      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.04), eyeMat);
+      eye.position.set(ex, 0.96, 0.92);
+      rig.add(eye);
+    }
+
+    const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.46, 0.18), faceMat);
+    leftLeg.position.set(-0.22, 0.23, 0.34);
+    const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.46, 0.18), faceMat);
+    rightLeg.position.set(0.22, 0.23, 0.34);
+    const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.46, 0.18), faceMat);
+    leftArm.position.set(-0.22, 0.23, -0.34);
+    const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.46, 0.18), faceMat);
+    rightArm.position.set(0.22, 0.23, -0.34);
+    rig.add(leftLeg, rightLeg, leftArm, rightArm);
+
+    group.userData = { rig, leftLeg, rightLeg, leftArm, rightArm };
+    group.scale.setScalar(scale);
+    return group;
+  },
+
+  /** Friendly themed Town NPC villager / bender / robot / officer with animated walking rig. */
+  createTownNPC({
+    robeColor = 0x7c3aed,
+    accentColor = 0xfbbf24,
+    skinColor = 0xfde68a,
+    hatType = 'cap', // 'cap' | 'tophat' | 'hood' | 'cone' | 'none'
+    isRobot = false,
+    scale = 0.9
+  } = {}) {
+    const group = new THREE.Group();
+    const rig = new THREE.Group();
+    group.add(rig);
+
+    const robeMat = new THREE.MeshStandardMaterial({
+      color: robeColor,
+      roughness: isRobot ? 0.3 : 0.5,
+      metalness: isRobot ? 0.5 : 0.08
+    });
+    const accentMat = new THREE.MeshStandardMaterial({
+      color: accentColor,
+      roughness: 0.35,
+      metalness: 0.25,
+      emissive: isRobot ? accentColor : 0x000000,
+      emissiveIntensity: isRobot ? 0.35 : 0
+    });
+    const skinMat = new THREE.MeshStandardMaterial({ color: isRobot ? 0x94a3b8 : skinColor, roughness: 0.55 });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: isRobot ? 0x38bdf8 : 0x0f172a });
+
+    const leftLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.52, 10), robeMat);
+    leftLeg.position.set(-0.15, 0.26, 0);
+    leftLeg.castShadow = true;
+    const rightLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.52, 10), robeMat);
+    rightLeg.position.set(0.15, 0.26, 0);
+    rightLeg.castShadow = true;
+    rig.add(leftLeg, rightLeg);
+
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.66, 0.36), robeMat);
+    torso.position.y = 0.85;
+    torso.castShadow = true;
+    rig.add(torso);
+
+    const sash = new THREE.Mesh(new THREE.BoxGeometry(0.61, 0.14, 0.39), accentMat);
+    sash.position.y = 0.82;
+    rig.add(sash);
+
+    const leftArm = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.075, 0.48, 8), robeMat);
+    leftArm.position.set(-0.39, 0.86, 0);
+    leftArm.rotation.z = 0.24;
+    const rightArm = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.075, 0.48, 8), robeMat);
+    rightArm.position.set(0.39, 0.86, 0);
+    rightArm.rotation.z = -0.24;
+    rig.add(leftArm, rightArm);
+
+    const head = new THREE.Mesh(
+      isRobot ? new THREE.BoxGeometry(0.58, 0.52, 0.52) : new THREE.SphereGeometry(0.33, 14, 14),
+      skinMat
+    );
+    head.position.y = 1.48;
+    head.castShadow = true;
+    rig.add(head);
+
+    for (const ex of [-0.11, 0.11]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), eyeMat);
+      eye.position.set(ex, 1.5, 0.29);
+      rig.add(eye);
+    }
+
+    if (hatType === 'tophat') {
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.07, 16), accentMat);
+      brim.position.y = 1.76;
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.38, 16), robeMat);
+      top.position.y = 1.97;
+      rig.add(brim, top);
+    } else if (hatType === 'cone') {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.58, 12), accentMat);
+      cone.position.y = 1.98;
+      rig.add(cone);
+    } else if (hatType === 'cap') {
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.36, 0.2, 14), accentMat);
+      cap.position.y = 1.75;
+      rig.add(cap);
+    }
+
+    group.userData = { rig, leftLeg, rightLeg, leftArm, rightArm };
     group.scale.setScalar(scale);
     return group;
   }
