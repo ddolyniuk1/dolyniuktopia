@@ -116,6 +116,30 @@ export function spawnIslandNPCs(hub, island) {
           greeting: 'Every big program starts with one tiny command! Try Code-Bot Programmer!',
           build: () => MeshFactory.createTownNPC({ robeColor: 0x0f766e, accentColor: 0xfbbf24, hatType: 'cap', scale: 0.9 })
         }
+      ],
+      legoland: [
+        {
+          name: 'Master Builder Max',
+          emoji: '🧱',
+          greeting: 'Everything is awesome! Grab some bricks in LEGO Brick World!',
+          build: () => MeshFactory.createLegoMinifigure({ shirtColor: 0xef4444, pantsColor: 0x2563eb, hatColor: 0xfacc15, scale: 0.94 })
+        }
+      ],
+      mickey: [
+        {
+          name: 'Clubhouse Pal',
+          emoji: '🐭',
+          greeting: 'Oh boy! Say Oh Toodles to pick a Mouseketool and count with us!',
+          build: () => MeshFactory.createTownNPC({ robeColor: 0xdc2626, accentColor: 0xfacc15, hatType: 'cap', scale: 0.92 })
+        }
+      ],
+      arcade: [
+        {
+          name: 'Pixel Champ',
+          emoji: '🕹️',
+          greeting: 'Insert learning coin! Try Pac-Math, Invaders, Frogger, Tetris, or Snake!',
+          build: () => MeshFactory.createTownNPC({ robeColor: 0x4c1d95, accentColor: 0x22d3ee, hatType: 'cap', isRobot: true, scale: 0.92 })
+        }
       ]
     };
 

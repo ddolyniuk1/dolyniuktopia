@@ -91,6 +91,10 @@ const ISLAND_KEYWORDS = [
   { id: 'avatar', words: ['republic city', 'republic', 'avatar', 'korra', 'aang', 'airbender', 'waterbender', 'earthbender', 'firebender', 'metal', 'metalbender', 'element', 'elements', 'spirit portal', 'bison', 'appa', 'toph'] },
   { id: 'physics', words: ['physics', 'puzzle', 'puzzles', 'slingshot', 'angry birds', 'draw', 'marble', 'balance', 'shapes', 'workshop'] },
   { id: 'minecraft', words: ['minecraft', 'minecraft town', 'voxel', 'craft', 'builder', 'building', 'sheep', 'villager'] },
+  { id: 'circuit', words: ['circuit', 'code', 'coding', 'tron', 'robot', 'wire', 'pcb'] },
+  { id: 'legoland', words: ['legoland', 'lego land', 'lego', 'brick', 'bricks'] },
+  { id: 'mickey', words: ['mickey', 'mickey mouse', 'clubhouse', 'toodles', 'minnie', 'donald', 'goofy'] },
+  { id: 'arcade', words: ['arcade', 'retro', 'retro arcade', 'pac', 'pacman', 'invaders', 'frogger', 'tetris', 'snake'] },
   { id: 'center', words: ['plaza', 'center', 'middle', 'dolyniuktopia', 'hub', 'start'] }
 ];
 

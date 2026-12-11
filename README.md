@@ -1,8 +1,8 @@
-# Dolyniuktopia 👻🚓🌀🎄
+# Dolyniuktopia 👻🚓🌀🎄🧱🐭🕹️
 
-A modular **Three.js 3D educational game arcade** teaching **Math, Counting, Reading, Building, and Shapes & Physics Puzzles** across **37 minigames**, themed around **Minecraft Town, Physics & Shapes Workshop, Hanukkah Snow Globe Isle, Christmas Snow Globe Isle, Curious George, Numberblocks & Alphablocks, Halloween, Skeletons, Goosebumps, Police, and Republic City (Avatar / Korra)**.
+A modular **Three.js 3D educational game arcade** teaching **Math, Counting, Reading, Building, Coding, and Shapes & Physics Puzzles** across **54 minigames**, themed around **LEGOLAND Brick Isle, Mickey Mouse Clubhouse Island, Retro Arcade Land, Minecraft Town, Circuit & Code Isle, Physics & Shapes Workshop, Hanukkah Snow Globe Isle, Christmas Snow Globe Isle, Curious George, Numberblocks & Alphablocks, Halloween, Skeletons, Goosebumps, Police, and Republic City (Avatar / Korra)**.
 
-Includes **4 difficulty levels** (`Lv 1 Easy`, `Lv 2 Smart` [default], `Lv 3 Master`, `Lv 4 Genius`), **2-Player 3D Split-Screen** games (`WASD` + `Arrow Keys`), a **Procedural Web Audio Ambient Music Engine** with 8 theme-matched soundscapes (auto-following islands/games or user-selectable, with automatic voice ducking), and hands-free **Voice Commands** (`🎤 Voice`) powered by native `SpeechRecognition` in Chrome/Edge and local browser Voice AI (`moonshine-tiny` WebAssembly via [Transformers.js](https://huggingface.co/docs/transformers.js)) in **Firefox**!
+Includes **4 difficulty levels** (`Lv 1 Easy`, `Lv 2 Smart` [default], `Lv 3 Master`, `Lv 4 Genius`), **2-Player 3D Split-Screen** games (`WASD` + `Arrow Keys`), a **Procedural Web Audio Ambient Music Engine** with 14 theme-matched soundscapes (auto-following islands/games or user-selectable, with automatic voice ducking), and hands-free **Voice Commands** (`🎤 Voice`) powered by native `SpeechRecognition` in Chrome/Edge and local browser Voice AI (`moonshine-tiny` WebAssembly via [Transformers.js](https://huggingface.co/docs/transformers.js)) in **Firefox**!
 
 ## How to Play
 
@@ -21,11 +21,36 @@ Then open `http://localhost:8080` (or deep-link straight into any minigame, e.g.
 
 ---
 
-## Included Minigames (37)
+## Included Minigames (54)
+
+### LEGOLAND Brick Isle
+- **LEGO Brick World** (`lego-open-world`) — Minecraft-style studded LEGO open-world sandbox: roam, jump onto brick hills, cross the river bridge, mine & snap LEGO bricks (`B` build mode, `Mine Mode`, Red/Blue/Yellow/Green palette), and complete Master Builder math, word, & blueprint quests!
+- **LEGO Stud & Tower Math** (`lego-brick-math`) — Count brick studs, add brick lengths, and solve stud-grid arrays.
+- **LEGO Brick Spelling** (`lego-word-builder`) — Snap lettered LEGO bricks onto the baseplate in order to build each word.
+
+### Mickey Mouse Clubhouse Island
+- **Oh Toodles! Mouseketools** (`mickey-toodles-tools`) — Call Toodles to pick the matching Mouseketool, shape, or mystery math key.
+- **Hot Dog! Count & Patterns** (`mickey-hotdog-math`) — Solve skip-counting sequences and dance-floor color patterns.
+- **Clubhouse Word Hunt** (`mickey-alphabet-clubhouse`) — Find the matching starting letter or Clubhouse sight word.
+
+### Retro Arcade Land
+- **Pac-Math Maze** (`arcade-pac-math`) — Chomp through the neon maze to eat the matching math or rhyming word gem while dodging glowing ghosts.
+- **Space Invaders Blaster** (`arcade-space-invaders`) — Pilot your starfighter & zap the pixel invader carrying the right phonics, digraph, rhyming, or math answer.
+- **Brick Breaker Brainiac** (`arcade-breakout-math`) — Bounce the retro ball with your neon paddle to smash the brick matching the target rule or equation.
+- **Frog Hopper Crossing** (`arcade-frogger-leap`) — Leap across cyber lanes & logs onto the right math, sequence, or word lilypad.
+- **Block Stack Tetris** (`arcade-tetris-math`) — Rotate & drop falling tetrominoes to clear math lines and rhyme word bins.
+- **Cyber Snake Byte** (`arcade-snake-math`) — Guide the glowing neon snake to eat number sequences, letters, and math apples without crashing.
+
+### Circuit & Code Isle
+- **Circuit Board Lab** (`circuit-wire-builder`) — Rotate golden copper traces & flip switches on a 3D PCB to light the LEDs!
+- **Code-Bot Programmer** (`circuit-code-bot`) — Write step-by-step code commands & loops to guide Code-Bot to the goal!
+- **Tron Number Cycles** (`circuit-tron-cycles`) — Grab powerups to grow your number — bigger numbers smash smaller trails & defeat AI cycles!
 
 ### Minecraft Town Building Puzzles
 - **Voxel Blueprint Builder** (`minecraft-voxel-builder`) — Pick matching Minecraft blocks (wood, planks, stone, brick, glass, leaves, gold, emerald) and build 3D trees, bridges, cottages, watchtowers, and castle gates!
 - **Minecraft Shape Craft** (`minecraft-block-puzzle`) — Rotate and fit 3D Minecraft polyomino voxel pieces to complete every crafting board blueprint!
+- **Minecraft Redstone Lab** (`minecraft-redstone-lab`) — Flip levers, lay glowing Redstone dust, place repeaters & light the Redstone Lamps!
+- **Minecraft World Builder** (`minecraft-world-builder`) — Build anything with blocks & working Redstone on a massive curved world — save, export & import!
 
 ### Hanukkah Snow Globe Isle
 - **Menorah Light-Up** (`hanukkah-menorah-math`) — Light the glowing golden Menorah candles for each night of Hanukkah with counting and early addition.

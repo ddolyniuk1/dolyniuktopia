@@ -289,6 +289,51 @@ export function addIslandDecor(hub, island) {
       codeCube.position.set(0, 2.55, -0.3);
       g.add(codeCube);
       hub._animatedProps.push({ mesh: codeCube, baseY: 2.55, bobAmp: 0.16, spinSpeed: 0.9 });
+    } else if (island.id === 'legoland') {
+      const brickStack = new THREE.Group();
+      const b1 = MeshFactory.createLegoBrick({ cols: 3, rows: 2, color: 0xef4444, scale: 1.05 });
+      const b2 = MeshFactory.createLegoBrick({ cols: 2, rows: 2, color: 0xfacc15, scale: 1.05 });
+      b2.position.y = 0.44;
+      const b3 = MeshFactory.createLegoBrick({ cols: 2, rows: 1, color: 0x2563eb, scale: 1.05 });
+      b3.position.y = 0.88;
+      brickStack.add(b1, b2, b3);
+      brickStack.position.set(0, 0.08, -0.3);
+      g.add(brickStack);
+
+      const tree = MeshFactory.createLegoTree({ scale: 0.88 });
+      tree.position.set(2.3, 0.08, 1.4);
+      g.add(tree);
+
+      const mini = MeshFactory.createLegoMinifigure({ scale: 0.92 });
+      mini.position.set(-2.3, 0.08, 1.3);
+      g.add(mini);
+      hub._skeletons.push(mini); // Reuses cheerful arm-wave animation!
+    } else if (island.id === 'mickey') {
+      const clubhouse = MeshFactory.createClubhouse({ scale: 1.12 });
+      clubhouse.position.set(0, 0.08, -0.35);
+      g.add(clubhouse);
+
+      hub._toodles = MeshFactory.createToodles({ scale: 0.92 });
+      hub._toodles.position.set(island.x, 4.4, island.z);
+      hub.worldContentGroup.add(hub._toodles);
+    } else if (island.id === 'arcade') {
+      const cab = MeshFactory.createArcadeCabinet({
+        neonColor: 0x22d3ee,
+        screenLabel: 'ARCADE',
+        scale: 1.05
+      });
+      cab.position.set(0, 0.08, -0.35);
+      g.add(cab);
+
+      const inv = MeshFactory.createPixelInvader({ color: 0xec4899, scale: 0.72 });
+      inv.position.set(island.x - 2.6, 3.85, island.z);
+      hub.worldContentGroup.add(inv);
+      hub._arcadeOrbiters.push({ mesh: inv, centerX: island.x, centerZ: island.z, orbitR: r * 0.48, phase: 0 });
+
+      const pac = MeshFactory.createPacHero({ scale: 0.72 });
+      pac.position.set(island.x + 2.6, 3.85, island.z);
+      hub.worldContentGroup.add(pac);
+      hub._arcadeOrbiters.push({ mesh: pac, centerX: island.x, centerZ: island.z, orbitR: r * 0.48, phase: Math.PI });
     }
 
     // Creative themed island welcome signboard centered right above the heart of every island!
@@ -303,7 +348,10 @@ export function addIslandDecor(hub, island) {
       physics: '🧩',
       hanukkah: '🕎',
       minecraft: '⛏️',
-      circuit: '🔌'
+      circuit: '🔌',
+      legoland: '🧱',
+      mickey: '🐭',
+      arcade: '🕹️'
     };
     const sign = MeshFactory.createBlockTile(island.signTitle, {
       width: 4.5,
@@ -317,7 +365,12 @@ export function addIslandDecor(hub, island) {
       themeStyle: island.id,
       castShadow: false
     });
-    const signY = island.id === 'hanukkah' ? 5.35 : island.id === 'christmas' || island.id === 'minecraft' ? 5.15 : 4.55;
+    const signY =
+      island.id === 'hanukkah'
+        ? 5.35
+        : island.id === 'christmas' || island.id === 'minecraft' || island.id === 'mickey' || island.id === 'arcade'
+        ? 5.15
+        : 4.55;
     sign.position.set(0, signY, 0);
     sign.traverse((o) => {
       o.raycast = () => {};

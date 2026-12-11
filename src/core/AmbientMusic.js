@@ -17,7 +17,10 @@ export const AMBIENT_TRACKS = [
   { id: 'blocks', name: 'Sunny Playroom', emoji: '🧱' },
   { id: 'george', name: 'Tropical Breeze', emoji: '🌴' },
   { id: 'minecraft', name: 'Peaceful Overworld', emoji: '⛏️' },
-  { id: 'circuit', name: 'Synth Circuit Lab', emoji: '🔌' }
+  { id: 'circuit', name: 'Synth Circuit Lab', emoji: '🔌' },
+  { id: 'legoland', name: 'Brick Builder Playtime', emoji: '🧱' },
+  { id: 'mickey', name: 'Clubhouse Sunshine', emoji: '🐭' },
+  { id: 'arcade', name: 'Neon Arcade Chiptune', emoji: '🕹️' }
 ];
 
 // MIDI note to Hz helper
@@ -232,6 +235,63 @@ const SOUNDSCAPES = {
     melodyTimbre: 'kalimba',
     melodyChance: 0.64,
     sparkleChance: 0.28,
+    noiseType: 'none',
+    noiseGain: 0
+  },
+  legoland: {
+    name: 'Brick Builder Playtime',
+    chords: [
+      [48, 55, 60, 64, 67, 72], // C
+      [43, 50, 55, 59, 62, 67], // G6
+      [45, 52, 57, 60, 64, 69], // Am7
+      [41, 48, 53, 57, 60, 64]  // Fmaj7
+    ],
+    scale: [60, 62, 64, 67, 69, 72, 74, 76, 79],
+    stepMs: 560,
+    chordBeats: 12,
+    padWave: 'sine',
+    padCutoff: 1320,
+    melodyTimbre: 'marimba',
+    melodyChance: 0.65,
+    sparkleChance: 0.24,
+    noiseType: 'none',
+    noiseGain: 0
+  },
+  mickey: {
+    name: 'Clubhouse Sunshine',
+    chords: [
+      [41, 48, 53, 57, 60, 65], // F
+      [48, 55, 60, 64, 67, 72], // C
+      [50, 57, 62, 65, 69, 72], // Dm7
+      [43, 50, 55, 59, 62, 67]  // G6
+    ],
+    scale: [60, 62, 65, 67, 69, 72, 74, 77, 79],
+    stepMs: 540,
+    chordBeats: 12,
+    padWave: 'sine',
+    padCutoff: 1360,
+    melodyTimbre: 'musicbox',
+    melodyChance: 0.66,
+    sparkleChance: 0.28,
+    noiseType: 'breeze',
+    noiseGain: 0.012
+  },
+  arcade: {
+    name: 'Neon Arcade Chiptune',
+    chords: [
+      [45, 52, 57, 60, 64, 67], // Am7
+      [41, 48, 53, 57, 60, 64], // Fmaj7
+      [48, 55, 60, 64, 67, 71], // Cmaj7
+      [43, 50, 55, 59, 62, 67]  // G6
+    ],
+    scale: [60, 62, 64, 67, 69, 72, 74, 76, 79, 81],
+    stepMs: 500,
+    chordBeats: 12,
+    padWave: 'triangle',
+    padCutoff: 1220,
+    melodyTimbre: 'celesta',
+    melodyChance: 0.68,
+    sparkleChance: 0.3,
     noiseType: 'none',
     noiseGain: 0
   }

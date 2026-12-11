@@ -83,6 +83,9 @@ export class HubOverlay {
               <button class="filter-chip" data-theme="circuit" type="button">🔌 Circuit & Code</button>
               <button class="filter-chip" data-theme="blocks" type="button">🧱 Blocks</button>
               <button class="filter-chip" data-theme="george" type="button">🍌 George</button>
+              <button class="filter-chip" data-theme="lego" type="button">🟨 LEGOLAND</button>
+              <button class="filter-chip" data-theme="mickey" type="button">🐭 Clubhouse</button>
+              <button class="filter-chip" data-theme="arcade" type="button">🕹️ Arcade</button>
             </div>
             <div class="filter-group right-controls">
               <button class="filter-chip expand-btn" type="button">⬆️ More View</button>

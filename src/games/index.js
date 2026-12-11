@@ -57,6 +57,54 @@ export const BUILTIN_GAMES = [
     load: () => import('./CircuitTronGame.js').then((m) => m.CircuitTronGame)
   },
   {
+    meta: {"id":"lego-open-world","title":"LEGO Brick World","subtitle":"Minecraft-style LEGO open world! Roam, jump, mine & snap bricks!","category":"both","skills":["counting","addition","multiplication","spelling","spatial-building"],"themes":["legoland","lego"],"icon":"🧱","color":"#ef4444","rounds":5,"sticker":{"id":"sticker-lego-open-world","name":"LEGO Open-World Master","emoji":"🧱"}},
+    load: () => import('./LegoOpenWorldGame.js').then((m) => m.LegoOpenWorldGame)
+  },
+  {
+    meta: {"id":"lego-brick-math","title":"LEGO Stud & Tower Math","subtitle":"Count studs, add brick lengths, and solve stud-grid arrays!","category":"math","skills":["counting","addition","arrays","multiplication"],"themes":["legoland","lego"],"icon":"📐","color":"#eab308","rounds":5,"sticker":{"id":"sticker-lego-math","name":"Master Brick Counter","emoji":"📐"}},
+    load: () => import('./LegoBridgeMathGame.js').then((m) => m.LegoBridgeMathGame)
+  },
+  {
+    meta: {"id":"lego-word-builder","title":"LEGO Brick Spelling","subtitle":"Snap lettered LEGO bricks onto the baseplate to build each word!","category":"reading","skills":["spelling","phonics","letter-order"],"themes":["legoland","lego"],"icon":"🔤","color":"#2563eb","rounds":5,"sticker":{"id":"sticker-lego-speller","name":"Master Word Builder","emoji":"🔤"}},
+    load: () => import('./LegoWordBuilderGame.js').then((m) => m.LegoWordBuilderGame)
+  },
+  {
+    meta: {"id":"mickey-toodles-tools","title":"Oh Toodles! Mouseketools","subtitle":"Call Toodles to pick the right tool, shape, or mystery math key!","category":"math","skills":["shapes","problem-solving","logic","addition"],"themes":["mickey","clubhouse"],"icon":"🧰","color":"#dc2626","rounds":5,"sticker":{"id":"sticker-mickey-toodles","name":"Super Mouseketool Helper","emoji":"🧰"}},
+    load: () => import('./MickeyToodlesToolsGame.js').then((m) => m.MickeyToodlesToolsGame)
+  },
+  {
+    meta: {"id":"mickey-hotdog-math","title":"Hot Dog! Count & Patterns","subtitle":"Solve skip-counting sequences and dance-floor color patterns!","category":"math","skills":["skip-counting","patterns","addition","sequencing"],"themes":["mickey","clubhouse"],"icon":"🌭","color":"#eab308","rounds":5,"sticker":{"id":"sticker-mickey-hotdog","name":"Hot Dog Dance Pro","emoji":"🌭"}},
+    load: () => import('./MickeyHotDogDanceCountGame.js').then((m) => m.MickeyHotDogDanceCountGame)
+  },
+  {
+    meta: {"id":"mickey-alphabet-clubhouse","title":"Clubhouse Word Hunt","subtitle":"Find the matching starting letter or Clubhouse sight word!","category":"reading","skills":["letter-sounds","sight-words","reading-comprehension"],"themes":["mickey","clubhouse"],"icon":"📖","color":"#2563eb","rounds":5,"sticker":{"id":"sticker-mickey-reader","name":"Clubhouse Word Star","emoji":"📖"}},
+    load: () => import('./MickeyAlphabetClubhouseGame.js').then((m) => m.MickeyAlphabetClubhouseGame)
+  },
+  {
+    meta: {"id":"arcade-pac-math","title":"Pac-Math Maze","subtitle":"Chomp through the neon maze to eat the matching math or word gem!","category":"both","skills":["addition","subtraction","multiplication","rhyming"],"themes":["arcade","retro"],"icon":"👾","color":"#eab308","rounds":5,"sticker":{"id":"sticker-arcade-pac","name":"Pac-Math Champion","emoji":"👾"}},
+    load: () => import('./ArcadePacMathGame.js').then((m) => m.ArcadePacMathGame)
+  },
+  {
+    meta: {"id":"arcade-space-invaders","title":"Space Invaders Blaster","subtitle":"Pilot your starfighter & zap the alien with the right phonics or math answer!","category":"both","skills":["letter-matching","digraphs","rhyming","addition","multiplication"],"themes":["arcade","retro"],"icon":"🛸","color":"#22d3ee","rounds":5,"sticker":{"id":"sticker-arcade-invaders","name":"Galactic Phonics Ace","emoji":"🛸"}},
+    load: () => import('./ArcadeSpaceInvadersPhonicsGame.js').then((m) => m.ArcadeSpaceInvadersPhonicsGame)
+  },
+  {
+    meta: {"id":"arcade-breakout-math","title":"Brick Breaker Brainiac","subtitle":"Bounce the retro ball to smash the brick matching the target rule!","category":"both","skills":["addition","subtraction","multiplication","spelling","sight-words"],"themes":["arcade","retro"],"icon":"🧱","color":"#ec4899","rounds":5,"sticker":{"id":"sticker-arcade-breakout","name":"Neon Brick Breaker","emoji":"⚡"}},
+    load: () => import('./ArcadeBreakoutBricksGame.js').then((m) => m.ArcadeBreakoutBricksGame)
+  },
+  {
+    meta: {"id":"arcade-frogger-leap","title":"Frog Hopper Crossing","subtitle":"Leap across cyber lanes & logs onto the right math or word lilypad!","category":"both","skills":["skip-counting","addition","multiplication","sight-words"],"themes":["arcade","retro"],"icon":"🐸","color":"#22c55e","rounds":5,"sticker":{"id":"sticker-arcade-frogger","name":"Cyber Frog Hopper","emoji":"🐸"}},
+    load: () => import('./ArcadeFroggerJumpGame.js').then((m) => m.ArcadeFroggerJumpGame)
+  },
+  {
+    meta: {"id":"arcade-tetris-math","title":"Block Stack Tetris","subtitle":"Rotate & drop falling tetrominoes to clear math lines and word bins!","category":"both","skills":["subtraction","area-arrays","addition","rhyming","spatial-rotation"],"themes":["arcade","retro"],"icon":"🟦","color":"#38bdf8","rounds":5,"sticker":{"id":"sticker-arcade-tetris","name":"Tetris Line Wizard","emoji":"🟦"}},
+    load: () => import('./ArcadeTetrisMathGame.js').then((m) => m.ArcadeTetrisMathGame)
+  },
+  {
+    meta: {"id":"arcade-snake-math","title":"Cyber Snake Byte","subtitle":"Guide the glowing neon snake to eat number sequences, letters, & math apples!","category":"both","skills":["skip-counting","spelling","addition","multiplication"],"themes":["arcade","retro"],"icon":"🐍","color":"#22c55e","rounds":5,"sticker":{"id":"sticker-arcade-snake","name":"Cyber Snake Ace","emoji":"🐍"}},
+    load: () => import('./ArcadeSnakeLearningGame.js').then((m) => m.ArcadeSnakeLearningGame)
+  },
+  {
     meta: {"id":"george-banana-share","title":"Banana Fair Share","subtitle":"Share bananas equally so every friend gets the exact same amount!","category":"math","skills":["fair-sharing","division","equal-groups"],"themes":["george","bananas"],"icon":"🍌","color":"#eab308","rounds":5,"sticker":{"id":"sticker-george-bananas","name":"Banana Sharer","emoji":"🍌"}},
     load: () => import('./GeorgeBananaShareGame.js').then((m) => m.GeorgeBananaShareGame)
   },

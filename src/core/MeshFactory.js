@@ -3,6 +3,7 @@ import { SpookyAvatarMeshes } from './meshes/SpookyAvatarMeshes.js';
 import { HolidayMeshes } from './meshes/HolidayMeshes.js';
 import { CharacterBlockMeshes } from './meshes/CharacterBlockMeshes.js';
 import { VoxelCircuitMeshes } from './meshes/VoxelCircuitMeshes.js';
+import { LegoMickeyArcadeMeshes } from './meshes/LegoMickeyArcadeMeshes.js';
 
 /**
  * Procedural 3D Toy-Style MeshFactory (modular barrel).
@@ -13,5 +14,6 @@ export const MeshFactory = {
   ...SpookyAvatarMeshes,
   ...HolidayMeshes,
   ...CharacterBlockMeshes,
-  ...VoxelCircuitMeshes
+  ...VoxelCircuitMeshes,
+  ...LegoMickeyArcadeMeshes
 };

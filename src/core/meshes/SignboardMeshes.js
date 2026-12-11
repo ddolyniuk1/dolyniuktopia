@@ -500,6 +500,85 @@ export const SignboardMeshes = {
       textStrokeColor = '#2e1065';
       subPillBg = 'rgba(251, 191, 36, 0.88)';
       subPillFg = '#1e1b4b';
+    } else if (themeStyle === 'legoland') {
+      // Bright LEGO brick plaque with plastic stud circles along top & bottom edges
+      const g = ctx.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, '#b91c1c');
+      g.addColorStop(0.55, '#dc2626');
+      g.addColorStop(1, '#991b1b');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+
+      const studCount = Math.max(4, Math.round(w / (h * 0.46)));
+      for (let i = 0; i < studCount; i++) {
+        const sx = pad * 1.4 + ((i + 0.5) / studCount) * (w - pad * 2.8);
+        for (const sy of [pad * 1.15, h - pad * 1.15]) {
+          ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
+          ctx.beginPath();
+          ctx.arc(sx, sy, h * 0.055, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = Math.max(5, h * 0.055);
+      roundRectPath(pad * 0.65, pad * 0.65, w - pad * 1.3, h - pad * 1.3, h * 0.1);
+      ctx.stroke();
+
+      textGradientStops = ['#ffffff', '#fef08a', '#facc15'];
+      textGlowColor = 'rgba(250, 204, 21, 0.55)';
+      textStrokeColor = '#1e293b';
+      subPillBg = 'rgba(37, 99, 235, 0.86)';
+      subPillFg = '#ffffff';
+    } else if (themeStyle === 'mickey') {
+      // Cheerful Clubhouse polka-dot red, yellow & midnight plaque
+      const g = ctx.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, '#991b1b');
+      g.addColorStop(0.5, '#b91c1c');
+      g.addColorStop(1, '#1e1b4b');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.2)';
+      for (const [dx, dy, dr] of [[0.14, 0.24, 0.09], [0.86, 0.24, 0.09], [0.18, 0.78, 0.07], [0.82, 0.78, 0.07]]) {
+        ctx.beginPath();
+        ctx.arc(w * dx, h * dy, h * dr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = Math.max(5, h * 0.055);
+      roundRectPath(pad * 0.7, pad * 0.7, w - pad * 1.4, h - pad * 1.4, h * 0.16);
+      ctx.stroke();
+
+      textGradientStops = ['#ffffff', '#fef08a', '#fde047'];
+      textGlowColor = 'rgba(250, 204, 21, 0.65)';
+      textStrokeColor = '#111827';
+      subPillBg = 'rgba(17, 24, 39, 0.78)';
+      subPillFg = '#fde047';
+    } else if (themeStyle === 'arcade') {
+      // Synthwave retro CRT plaque with dual cyan/magenta neon borders
+      const g = ctx.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, '#090420');
+      g.addColorStop(0.5, '#1e1b4b');
+      g.addColorStop(1, '#3b0764');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.strokeStyle = '#ec4899';
+      ctx.lineWidth = Math.max(5, h * 0.05);
+      roundRectPath(pad * 0.62, pad * 0.62, w - pad * 1.24, h - pad * 1.24, h * 0.12);
+      ctx.stroke();
+      ctx.strokeStyle = '#22d3ee';
+      ctx.lineWidth = Math.max(2.5, h * 0.022);
+      roundRectPath(pad * 1.25, pad * 1.25, w - pad * 2.5, h - pad * 2.5, h * 0.08);
+      ctx.stroke();
+
+      textGradientStops = ['#ffffff', '#67e8f9', '#f472b6'];
+      textGlowColor = 'rgba(34, 211, 238, 0.75)';
+      textStrokeColor = '#090420';
+      subPillBg = 'rgba(236, 72, 153, 0.34)';
+      subPillFg = '#a5f3fc';
     } else {
       // Standard glossy game tile
       ctx.fillStyle = bg;

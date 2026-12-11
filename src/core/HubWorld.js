@@ -75,6 +75,8 @@ export class HubWorld {
     this._skeletons = [];
     this._centerOrbs = [];
     this._bison = null;
+    this._toodles = null;
+    this._arcadeOrbiters = [];
     this._islandsById = new Map();
     this._bridges = [];
     this._stations = [];
@@ -306,6 +308,8 @@ export class HubWorld {
     this._animatedProps = [];
     this._centerOrbs = [];
     this._bison = null;
+    this._toodles = null;
+    this._arcadeOrbiters = [];
 
     while (this.worldContentGroup.children.length > 0) {
       this.worldContentGroup.remove(this.worldContentGroup.children[0]);
@@ -368,6 +372,18 @@ export class HubWorld {
         const minZ = Math.max(54, 22 * verticalScale + radii.avatar + radii.circuit + 10.5);
         x = -Math.max(34, radii.blocks + radii.circuit + 12.0);
         z = Math.max(z, minZ);
+      } else if (def.id === 'legoland') {
+        const minZ = Math.max(54, 22 * verticalScale + radii.spooky + radii.legoland + 10.5);
+        x = -Math.max(35, radii.george + radii.legoland + 13.0);
+        z = Math.min(z, -minZ);
+      } else if (def.id === 'mickey') {
+        const minZ = Math.max(54, 22 * verticalScale + radii.police + radii.mickey + 10.5);
+        x = Math.max(35, radii.george + radii.mickey + 13.0);
+        z = Math.min(z, -minZ);
+      } else if (def.id === 'arcade') {
+        const minNorth = Math.max(78, 43 + radii.george + radii.arcade + 10.5);
+        x = 0;
+        z = Math.min(z, -minNorth);
       } else if (def.id !== 'center') {
         const minRadialDist = centerR + radii[def.id] + 10.5;
         const currDist = Math.hypot(x, z);
@@ -571,6 +587,12 @@ export class HubWorld {
     }
     if (island.id === 'avatar' && this._bison) {
       applyWorldCurveToObject(this._bison);
+    } else if (island.id === 'mickey' && this._toodles) {
+      applyWorldCurveToObject(this._toodles);
+    } else if (island.id === 'arcade') {
+      for (const item of this._arcadeOrbiters) {
+        applyWorldCurveToObject(item.mesh);
+      }
     }
 
     this._freezeIslandStaticHierarchy(island);
@@ -738,6 +760,55 @@ export class HubWorld {
         stripesInst.instanceMatrix.needsUpdate = true;
         if (stripesInst.instanceColor) stripesInst.instanceColor.needsUpdate = true;
         bridgeGroup.add(stripesInst);
+      }
+    } else if (theme === 'lego') {
+      const legoColors = [0xef4444, 0xfacc15, 0x2563eb, 0x22c55e];
+      const zs = [];
+      for (let z = -spanLen * 0.4; z <= spanLen * 0.4; z += 1.2) zs.push(z);
+      if (zs.length) {
+        const studGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.08, 12);
+        const studsInst = new THREE.InstancedMesh(studGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 }), zs.length * 2);
+        const tmpCol = new THREE.Color();
+        let sIdx = 0;
+        zs.forEach((z, idx) => {
+          tmpCol.setHex(legoColors[idx % legoColors.length]);
+          for (const sx of [-0.95, 0.95]) {
+            dummy.position.set(sx, 0.13, z);
+            dummy.updateMatrix();
+            studsInst.setMatrixAt(sIdx, dummy.matrix);
+            studsInst.setColorAt(sIdx, tmpCol);
+            sIdx += 1;
+          }
+        });
+        studsInst.instanceMatrix.needsUpdate = true;
+        if (studsInst.instanceColor) studsInst.instanceColor.needsUpdate = true;
+        bridgeGroup.add(studsInst);
+      }
+    } else if (theme === 'arcade') {
+      for (const sx of [-1.25, 1.25]) {
+        const glowStrip = new THREE.Mesh(
+          new THREE.BoxGeometry(0.14, 0.05, spanLen * 0.9),
+          new THREE.MeshBasicMaterial({ color: sx < 0 ? 0x22d3ee : 0xec4899 })
+        );
+        glowStrip.position.set(sx, 0.12, 0);
+        bridgeGroup.add(glowStrip);
+      }
+    } else if (theme === 'clubhouse') {
+      const zs = [];
+      for (let z = -spanLen * 0.38; z <= spanLen * 0.38; z += 1.35) zs.push(z);
+      if (zs.length) {
+        const dotsInst = new THREE.InstancedMesh(
+          new THREE.CylinderGeometry(0.32, 0.32, 0.04, 14),
+          new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35 }),
+          zs.length
+        );
+        zs.forEach((z, idx) => {
+          dummy.position.set(0, 0.11, z);
+          dummy.updateMatrix();
+          dotsInst.setMatrixAt(idx, dummy.matrix);
+        });
+        dotsInst.instanceMatrix.needsUpdate = true;
+        bridgeGroup.add(dotsInst);
       }
     }
 
@@ -1212,7 +1283,7 @@ export class HubWorld {
       }
     }
 
-    // 5. Cull Appa when Republic City is culled + shadow LOD
+    // 5. Cull Appa, Toodles, and Retro Arcade orbiters when their island is culled
     if (this._bison) {
       const bisonVis = visibleIslandIds.has('avatar');
       this._bison.visible = bisonVis;
@@ -1231,6 +1302,15 @@ export class HubWorld {
           });
         }
       }
+    }
+
+    if (this._toodles) {
+      this._toodles.visible = visibleIslandIds.has('mickey');
+    }
+
+    const arcadeVis = visibleIslandIds.has('arcade');
+    for (const item of this._arcadeOrbiters) {
+      item.mesh.visible = arcadeVis;
     }
 
     this._cullStats.visibleIslands = visIslands;
@@ -1856,6 +1936,27 @@ export class HubWorld {
       // Appa's head faces local +X; tangent of (cos a, sin a) is (-sin a, +cos a) -> rotation.y = -a - PI/2!
       this._bison.rotation.y = -a - Math.PI / 2;
       this._bison.rotation.x = Math.sin(elapsed * 1.8) * 0.06;
+    }
+
+    if (this._toodles && this._toodles.visible) {
+      const mickeyIsland = this._islandsById.get('mickey');
+      const mx = mickeyIsland ? mickeyIsland.x : 36;
+      const mz = mickeyIsland ? mickeyIsland.z : -56;
+      const orbitR = mickeyIsland ? mickeyIsland.radius * 0.5 : 4.6;
+      const a = elapsed * 0.65;
+      this._toodles.position.set(mx + Math.cos(a) * orbitR, 4.4 + Math.sin(elapsed * 2.2) * 0.28, mz + Math.sin(a) * orbitR);
+      this._toodles.rotation.y = -a;
+    }
+
+    for (const item of this._arcadeOrbiters) {
+      if (!item.mesh.visible) continue;
+      const a = elapsed * 0.7 + item.phase;
+      item.mesh.position.set(
+        item.centerX + Math.cos(a) * item.orbitR,
+        3.85 + Math.sin(elapsed * 2.6 + item.phase) * 0.25,
+        item.centerZ + Math.sin(a) * item.orbitR
+      );
+      item.mesh.rotation.y = -a + Math.PI / 2;
     }
 
     this._updateNPCs(dt, elapsed);

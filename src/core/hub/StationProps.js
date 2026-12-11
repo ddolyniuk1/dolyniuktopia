@@ -392,6 +392,119 @@ export function buildPropForGame(hub, meta) {
         g.rotation.y = Math.PI / 4;
         return g;
       }
+      case 'lego-open-world': {
+        const g = new THREE.Group();
+        const mini = MeshFactory.createLegoMinifigure({ scale: 0.72 });
+        mini.position.set(-0.36, 0, 0.12);
+        g.add(mini);
+        const tree = MeshFactory.createLegoTree({ scale: 0.45 });
+        tree.position.set(0.5, 0, -0.15);
+        g.add(tree);
+        return g;
+      }
+      case 'lego-brick-math': {
+        const g = new THREE.Group();
+        const b1 = MeshFactory.createLegoBrick({ cols: 2, rows: 2, color: 0xef4444, scale: 0.95 });
+        const b2 = MeshFactory.createLegoBrick({ cols: 2, rows: 1, color: 0xfacc15, scale: 0.95 });
+        b2.position.y = 0.4;
+        const b3 = MeshFactory.createLegoBrick({ cols: 1, rows: 1, color: 0x2563eb, scale: 0.95 });
+        b3.position.y = 0.8;
+        g.add(b1, b2, b3);
+        return g;
+      }
+      case 'lego-word-builder': {
+        const g = new THREE.Group();
+        ['L', 'E', 'G', 'O'].forEach((ch, idx) => {
+          const b = MeshFactory.createLegoBrick({
+            cols: 1,
+            rows: 1,
+            heightUnits: 2,
+            color: [0xef4444, 0xfacc15, 0x22c55e, 0x2563eb][idx],
+            label: ch,
+            scale: 0.85
+          });
+          b.position.set((idx - 1.5) * 0.44, 0, 0);
+          g.add(b);
+        });
+        return g;
+      }
+      case 'mickey-toodles-tools': {
+        const t = MeshFactory.createToodles({ scale: 0.82 });
+        t.position.y = 0.95;
+        return t;
+      }
+      case 'mickey-hotdog-math': {
+        const b = MeshFactory.createMickeyBadge('1·2·3', {
+          color: 0xdc2626,
+          bg: '#0f172a',
+          border: '#facc15',
+          scale: 0.72
+        });
+        b.position.y = 0.9;
+        return b;
+      }
+      case 'mickey-alphabet-clubhouse': {
+        const b = MeshFactory.createMickeyBadge('ABC', {
+          color: 0x2563eb,
+          bg: '#1e1b4b',
+          border: '#fde047',
+          scale: 0.72
+        });
+        b.position.y = 0.9;
+        return b;
+      }
+      case 'arcade-pac-math': {
+        const g = new THREE.Group();
+        const pac = MeshFactory.createPacHero({ scale: 0.65 });
+        pac.position.set(-0.35, 0.58, 0);
+        pac.rotation.y = Math.PI / 2;
+        g.add(pac);
+        const gh = MeshFactory.createArcadeGhost({ color: 0xec4899, scale: 0.55 });
+        gh.position.set(0.48, 0, 0);
+        g.add(gh);
+        return g;
+      }
+      case 'arcade-space-invaders': {
+        const inv = MeshFactory.createPixelInvader({ color: 0x22d3ee, scale: 0.8 });
+        inv.position.y = 0.25;
+        return inv;
+      }
+      case 'arcade-breakout-math':
+        return MeshFactory.createArcadeCabinet({
+          neonColor: 0xfacc15,
+          screenLabel: 'BRICK',
+          scale: 0.68
+        });
+      case 'arcade-frogger-leap':
+        return MeshFactory.createArcadeFrog({ scale: 1.05 });
+      case 'arcade-tetris-math': {
+        const g = new THREE.Group();
+        const mat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.35 });
+        const box = new THREE.BoxGeometry(0.42, 0.42, 0.42);
+        [[-0.44, 0.25], [0, 0.25], [0.44, 0.25], [0, 0.69]].forEach(([bx, by]) => {
+          const c = new THREE.Mesh(box, mat);
+          c.position.set(bx, by, 0);
+          g.add(c);
+        });
+        return g;
+      }
+      case 'arcade-snake-math': {
+        const g = new THREE.Group();
+        const smat = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x16a34a, emissiveIntensity: 0.35 });
+        [[-0.45, 0], [0, 0.12], [0.45, 0.24]].forEach(([sx, sz], idx) => {
+          const seg = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.36, 0.42), smat);
+          seg.position.set(sx, 0.22, sz);
+          if (idx === 2) seg.scale.setScalar(1.15);
+          g.add(seg);
+        });
+        const apple = new THREE.Mesh(
+          new THREE.SphereGeometry(0.22, 10, 10),
+          new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 0.35 })
+        );
+        apple.position.set(-0.35, 0.65, -0.35);
+        g.add(apple);
+        return g;
+      }
       default: {
         const t = MeshFactory.createBlockTile(meta.icon || '⭐', {
           width: 1.4,

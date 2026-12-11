@@ -316,4 +316,22 @@ export class AudioManager {
   playDrawDrop() {
     this._playTone(320, { duration: 0.1, type: 'sine', gain: 0.16, slideTo: 460 });
   }
+
+  playBrickSnap() {
+    this._playTone(340, { duration: 0.05, type: 'square', gain: 0.11, slideTo: 520 });
+    this._playTone(760, { duration: 0.07, type: 'triangle', gain: 0.16, delay: 0.035, slideTo: 980 });
+  }
+
+  playLaserPew() {
+    this._playTone(960, { duration: 0.14, type: 'sawtooth', gain: 0.11, slideTo: 240 });
+  }
+
+  playArcadeChomp() {
+    this._playTone(440, { duration: 0.07, type: 'triangle', gain: 0.16, slideTo: 620 });
+    this._playTone(620, { duration: 0.07, type: 'triangle', gain: 0.14, delay: 0.06, slideTo: 360 });
+  }
+
+  playHop() {
+    this._playTone(280, { duration: 0.13, type: 'triangle', gain: 0.18, slideTo: 640 });
+  }
 }

@@ -110,6 +110,36 @@ export const ISLAND_DEFS = [
     rimColor: 0xd97706,
     accent: 0x34d399,
     signTitle: 'CIRCUIT & CODE ISLE'
+  },
+  {
+    id: 'legoland',
+    name: 'LEGOLAND Brick Isle',
+    baseX: -36,
+    baseZ: -56,
+    topColor: 0x16a34a,
+    rimColor: 0xef4444,
+    accent: 0xfacc15,
+    signTitle: 'LEGOLAND ISLE'
+  },
+  {
+    id: 'mickey',
+    name: 'Mickey Mouse Clubhouse Island',
+    baseX: 36,
+    baseZ: -56,
+    topColor: 0x15803d,
+    rimColor: 0xdc2626,
+    accent: 0xfacc15,
+    signTitle: 'MICKEY CLUBHOUSE'
+  },
+  {
+    id: 'arcade',
+    name: 'Retro Arcade Land',
+    baseX: 0,
+    baseZ: -78,
+    topColor: 0x1e1b4b,
+    rimColor: 0xec4899,
+    accent: 0x22d3ee,
+    signTitle: 'RETRO ARCADE LAND'
   }
 ];
 
@@ -133,7 +163,13 @@ export const BRIDGE_DEFS = [
   { a: 'blocks', b: 'minecraft', theme: 'minecraft' },
   { a: 'christmas', b: 'minecraft', theme: 'minecraft' },
   { a: 'blocks', b: 'circuit', theme: 'circuit' },
-  { a: 'avatar', b: 'circuit', theme: 'circuit' }
+  { a: 'avatar', b: 'circuit', theme: 'circuit' },
+  { a: 'hanukkah', b: 'legoland', theme: 'lego' },
+  { a: 'arcade', b: 'legoland', theme: 'arcade' },
+  { a: 'physics', b: 'mickey', theme: 'clubhouse' },
+  { a: 'police', b: 'mickey', theme: 'clubhouse' },
+  { a: 'arcade', b: 'mickey', theme: 'arcade' },
+  { a: 'george', b: 'arcade', theme: 'arcade' }
 ];
 
 export const ISLAND_GAME_ASSIGNMENTS = {
@@ -189,7 +225,22 @@ export const ISLAND_GAME_ASSIGNMENTS = {
   // Circuit & Code Isle (3)
   'circuit-wire-builder': 'circuit',
   'circuit-code-bot': 'circuit',
-  'circuit-tron-cycles': 'circuit'
+  'circuit-tron-cycles': 'circuit',
+  // LEGOLAND Brick Isle (3)
+  'lego-open-world': 'legoland',
+  'lego-brick-math': 'legoland',
+  'lego-word-builder': 'legoland',
+  // Mickey Mouse Clubhouse Island (3)
+  'mickey-toodles-tools': 'mickey',
+  'mickey-hotdog-math': 'mickey',
+  'mickey-alphabet-clubhouse': 'mickey',
+  // Retro Arcade Land (6)
+  'arcade-pac-math': 'arcade',
+  'arcade-space-invaders': 'arcade',
+  'arcade-breakout-math': 'arcade',
+  'arcade-frogger-leap': 'arcade',
+  'arcade-tetris-math': 'arcade',
+  'arcade-snake-math': 'arcade'
 };
 
 export const ISLAND_EMOJIS = {
@@ -203,7 +254,10 @@ export const ISLAND_EMOJIS = {
   physics: '🧩',
   hanukkah: '🕎',
   minecraft: '⛏️',
-  circuit: '🔌'
+  circuit: '🔌',
+  legoland: '🧱',
+  mickey: '🐭',
+  arcade: '🕹️'
 };
 
 export const STATION_ARCS = {
@@ -212,11 +266,14 @@ export const STATION_ARCS = {
   avatar: [Math.PI * 0.36, Math.PI * 1.28],
   christmas: [-Math.PI * 0.28, Math.PI * 0.64],
   blocks: [Math.PI * 0.06, Math.PI * 0.94],
-  george: [-Math.PI * 0.92, -Math.PI * 0.08],
+  george: [-Math.PI * 0.96, -Math.PI * 0.04],
   physics: [-Math.PI * 0.44, Math.PI * 0.44],
   hanukkah: [Math.PI * 0.62, Math.PI * 1.38],
   minecraft: [-Math.PI * 0.12, Math.PI * 0.68],
-  circuit: [Math.PI * 0.32, Math.PI * 1.12]
+  circuit: [Math.PI * 0.32, Math.PI * 1.12],
+  legoland: [-Math.PI * 1.12, -Math.PI * 0.44],
+  mickey: [-Math.PI * 0.56, Math.PI * 0.12],
+  arcade: [-Math.PI * 0.92, -Math.PI * 0.08]
 };
 
 export const BRIDGE_PALETTES = {
@@ -231,12 +288,18 @@ export const BRIDGE_PALETTES = {
   physics: { deck: 0x0f2a44, rail: 0x38bdf8, post: 0xfacc15 },
   hanukkah: { deck: 0x1e3a8a, rail: 0xe0f2fe, post: 0xfacc15 },
   minecraft: { deck: 0xb45309, rail: 0x78350f, post: 0x22c55e },
-  circuit: { deck: 0x065f46, rail: 0xfbbf24, post: 0x38bdf8 }
+  circuit: { deck: 0x065f46, rail: 0xfbbf24, post: 0x38bdf8 },
+  lego: { deck: 0xdc2626, rail: 0xfacc15, post: 0x2563eb },
+  clubhouse: { deck: 0x16a34a, rail: 0xfacc15, post: 0xef4444 },
+  arcade: { deck: 0x1e1b4b, rail: 0x22d3ee, post: 0xec4899 }
 };
 
 export function assignIslandId(meta) {
   if (ISLAND_GAME_ASSIGNMENTS[meta.id]) return ISLAND_GAME_ASSIGNMENTS[meta.id];
   const themes = meta.themes || [];
+  if (themes.includes('legoland') || themes.includes('lego')) return 'legoland';
+  if (themes.includes('mickey') || themes.includes('clubhouse')) return 'mickey';
+  if (themes.includes('arcade') || themes.includes('retro')) return 'arcade';
   if (themes.includes('minecraft') || themes.includes('voxel') || themes.includes('building') || themes.includes('redstone')) {
     return 'minecraft';
   }

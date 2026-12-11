@@ -292,10 +292,91 @@ export const ISLAND_ATMOSPHERES = {
     rimColor: 0x38bdf8,
     rimIntensity: 0.65,
     exposure: 1.14
+  },
+  legoland: {
+    id: 'legoland',
+    label: 'Sunny Brick Kingdom',
+    weather: 'bricks',
+    skyTop: 0x0284c7,
+    skyHorizon: 0x93c5fd,
+    skyBottom: 0x1d4ed8,
+    fogColor: 0x60a5fa,
+    fogDensity: 0.0095,
+    seaColor: 0x0369a1,
+    seaEmissive: 0x0284c7,
+    moonColor: 0xfde047,
+    sunColor: 0xfef08a,
+    sunStrength: 0.92,
+    auroraColor: 0xfacc15,
+    auroraStrength: 0.0,
+    starOpacity: 0.05,
+    hemiSky: 0xe0f2fe,
+    hemiGround: 0x15803d,
+    hemiIntensity: 1.24,
+    dirColor: 0xfffbeb,
+    dirIntensity: 1.72,
+    rimColor: 0xef4444,
+    rimIntensity: 0.56,
+    exposure: 1.14
+  },
+  mickey: {
+    id: 'mickey',
+    label: 'Clubhouse Sunny Meadow',
+    weather: 'bubbles',
+    skyTop: 0x0369a1,
+    skyHorizon: 0x7dd3fc,
+    skyBottom: 0x16a34a,
+    fogColor: 0x38bdf8,
+    fogDensity: 0.01,
+    seaColor: 0x0284c7,
+    seaEmissive: 0x0ea5e9,
+    moonColor: 0xfde047,
+    sunColor: 0xfacc15,
+    sunStrength: 0.9,
+    auroraColor: 0xfef08a,
+    auroraStrength: 0.14,
+    starOpacity: 0.08,
+    hemiSky: 0xe0f2fe,
+    hemiGround: 0x166534,
+    hemiIntensity: 1.22,
+    dirColor: 0xfffbeb,
+    dirIntensity: 1.7,
+    rimColor: 0xf87171,
+    rimIntensity: 0.58,
+    exposure: 1.14
+  },
+  arcade: {
+    id: 'arcade',
+    label: 'Neon Retro Synthwave',
+    weather: 'neon',
+    skyTop: 0x0c0324,
+    skyHorizon: 0x581c87,
+    skyBottom: 0x1e1b4b,
+    fogColor: 0x2e1065,
+    fogDensity: 0.0135,
+    seaColor: 0x090420,
+    seaEmissive: 0x3b0764,
+    moonColor: 0xf472b6,
+    sunColor: 0x22d3ee,
+    sunStrength: 0.65,
+    auroraColor: 0xec4899,
+    auroraStrength: 0.82,
+    starOpacity: 0.92,
+    hemiSky: 0xc084fc,
+    hemiGround: 0x0f172a,
+    hemiIntensity: 0.98,
+    dirColor: 0xe0f2fe,
+    dirIntensity: 1.54,
+    rimColor: 0x22d3ee,
+    rimIntensity: 0.85,
+    exposure: 1.14
   }
 };
 
 export function inferAtmosphereId(themes = []) {
+  if (themes.includes('legoland') || themes.includes('lego')) return 'legoland';
+  if (themes.includes('mickey') || themes.includes('clubhouse')) return 'mickey';
+  if (themes.includes('arcade') || themes.includes('retro')) return 'arcade';
   if (themes.includes('minecraft') || themes.includes('voxel') || themes.includes('building') || themes.includes('redstone')) {
     return 'minecraft';
   }
@@ -493,6 +574,48 @@ const WEATHER_SPECS = {
     yMin: 0.4,
     yMax: 10.5,
     orbit: false
+  },
+  bricks: {
+    sprite: 'stud',
+    colors: [0xef4444, 0xfacc15, 0x2563eb, 0x22c55e],
+    size: 0.42,
+    opacity: 0.78,
+    vyMin: 0.35,
+    vyMax: 0.85,
+    vxBias: 0.1,
+    swayAmp: 0.65,
+    swayFreq: 1.4,
+    yMin: 0.4,
+    yMax: 11.2,
+    orbit: false
+  },
+  bubbles: {
+    sprite: 'bubble',
+    colors: [0xef4444, 0xfde047, 0x38bdf8, 0xffffff],
+    size: 0.46,
+    opacity: 0.76,
+    vyMin: 0.42,
+    vyMax: 1.0,
+    vxBias: 0.0,
+    swayAmp: 0.62,
+    swayFreq: 1.3,
+    yMin: 0.4,
+    yMax: 11.5,
+    orbit: false
+  },
+  neon: {
+    sprite: 'pixel',
+    colors: [0x22d3ee, 0xec4899, 0xfacc15, 0xa855f7],
+    size: 0.4,
+    opacity: 0.78,
+    vyMin: 0.5,
+    vyMax: 1.25,
+    vxBias: 0.0,
+    swayAmp: 0.42,
+    swayFreq: 2.0,
+    yMin: 0.35,
+    yMax: 11.5,
+    orbit: false
   }
 };
 
@@ -541,6 +664,28 @@ function getWeatherSpriteTexture(kind) {
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.arc(32, 32, 28, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (kind === 'stud') {
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.fillRect(10, 24, 44, 24);
+    ctx.fillRect(16, 14, 12, 10);
+    ctx.fillRect(36, 14, 12, 10);
+  } else if (kind === 'pixel') {
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.fillRect(14, 14, 36, 36);
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.fillRect(8, 8, 48, 48);
+  } else if (kind === 'bubble') {
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(32, 32, 22, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.28)';
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.beginPath();
+    ctx.arc(24, 24, 5, 0, Math.PI * 2);
     ctx.fill();
   } else {
     // Soft glowing wisp / star sparkle
@@ -621,7 +766,7 @@ export class WeatherEmitter {
 
     this.material.map = getWeatherSpriteTexture(spec.sprite);
     this.material.size = spec.size;
-    this.material.blending = spec.sprite === 'rain' || spec.sprite === 'snow' || spec.sprite === 'leaf'
+    this.material.blending = ['rain', 'snow', 'leaf', 'stud', 'bubble'].includes(spec.sprite)
       ? THREE.NormalBlending
       : THREE.AdditiveBlending;
     this.material.needsUpdate = true;
