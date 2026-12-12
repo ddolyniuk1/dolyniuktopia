@@ -136,7 +136,11 @@ export class ArcadeTetrisMathGame extends MiniGame {
 
   onRoundStart(roundIndex, level) {
     this.fallTimer = 0;
+    this.lockTimer = 0;
+    this.isGrounded = false;
     this.dropSpeed = level === 1 ? 1.45 : level === 2 ? 1.25 : 1.05;
+    this.ghostGroup = new THREE.Group();
+    this.roundGroup.add(this.ghostGroup);
     this.pieceGroup = new THREE.Group();
     this.roundGroup.add(this.pieceGroup);
 
@@ -153,20 +157,20 @@ export class ArcadeTetrisMathGame extends MiniGame {
       { shapeKey: 'I2', gapCols: [2, 3], gapRows: [0], rotIdx: 1, color: 0x22d3ee, label: '2-block bar' },
       { shapeKey: 'I3', gapCols: [2, 3, 4], gapRows: [0], rotIdx: 1, color: 0xec4899, label: '3-block bar' },
       { shapeKey: 'O4', gapCols: [3, 4], gapRows: [0, 1], rotIdx: 0, color: 0xfacc15, label: '2×2 square (4 blocks)' },
-      { shapeKey: 'L3', gapCols: [2, 3], gapRows: [0, 1], rotIdx: 2, color: 0x4ade80, label: 'L-corner (3 blocks)' }
+      { shapeKey: 'L3', gapCols: [2, 3], gapRows: [0, 1], rotIdx: 3, color: 0x4ade80, label: 'L-corner (3 blocks)' }
     ];
     const spec = specs[(roundIndex + (level > 1 ? 1 : 0)) % specs.length];
     this.lineSpec = spec;
     this.occupied = new Set();
 
-    // Fill bottom target row(s) leaving exact tetromino gap
+    // Fill bottom target row(s) leaving exact overhang-free tetromino gap!
     const rowColors = [0x6366f1, 0xa855f7, 0x3b82f6, 0xec4899, 0xf97316, 0x10b981, 0xeab308];
     const fillRows = spec.gapRows;
     const gapCells = new Set();
 
     if (spec.shapeKey === 'L3') {
-      // L3 shape in rot 0 is [[0,0],[1,0],[0,1]]
-      for (const [dc, dr] of PIECE_SHAPES.L3[0]) {
+      // Use L3[1] = [[0,0],[0,1],[1,1]] (open from top — ZERO overhang!) so piece drops cleanly into the L-gap!
+      for (const [dc, dr] of PIECE_SHAPES.L3[1]) {
         gapCells.add(`${spec.gapCols[0] + dc},${dr}`);
       }
     } else {
@@ -205,13 +209,19 @@ export class ArcadeTetrisMathGame extends MiniGame {
     this.pieceColor = spec.color;
     this._respawnPiece();
 
+    const totalSlots = fillRows.length * WELL_COLS;
+    const filledTotal = totalSlots - gapCells.size;
     const filledInRow0 = WELL_COLS - Array.from(gapCells).filter((k) => k.endsWith(',0')).length;
     const neededInRow0 = WELL_COLS - filledInRow0;
     const promptDisp = spec.shapeKey === 'O4'
       ? `🟦 Tetris Math: 2 rows × 2 cols = 4 blocks! Rotate & drop into the 2×2 gap!`
+      : spec.shapeKey === 'L3'
+      ? `🟦 Tetris L-Fit! ${totalSlots} spots & ${filledTotal} filled (${totalSlots} − ${filledTotal} = ${gapCells.size})! Rotate (W) & Drop!`
       : `🟦 Tetris Clear! Row has ${WELL_COLS} spots & ${filledInRow0} filled (${WELL_COLS} − ${filledInRow0} = ${neededInRow0})! Fit & clear!`;
     const promptSpoken = spec.shapeKey === 'O4'
       ? `Tetris time! Steer the 2 by 2 square block into the 4-block gap to clear the lines!`
+      : spec.shapeKey === 'L3'
+      ? `Tetris L-Fit! Rotate your 3-block L-piece to match the glowing L-shaped gap and drop it right in!`
       : `Tetris math! The bottom row has ${WELL_COLS} spots and ${filledInRow0} are filled! Rotate and drop your piece into the ${neededInRow0}-block gap!`;
 
     this.ctx.hud.setPrompt({ display: promptDisp, spoken: promptSpoken });
@@ -298,8 +308,11 @@ export class ArcadeTetrisMathGame extends MiniGame {
   }
 
   _respawnPiece() {
-    this.pieceCol = this.roundMode === 'bin-drop' ? 3 : 0;
+    this.pieceCol = this.roundMode === 'bin-drop' ? 3 : 2;
     this.pieceRow = WELL_ROWS - 2;
+    this.fallTimer = 0;
+    this.lockTimer = 0;
+    this.isGrounded = false;
     this._renderFallingPiece();
   }
 
@@ -309,12 +322,42 @@ export class ArcadeTetrisMathGame extends MiniGame {
     return shape.map(([dc, dr]) => [col + dc, row + dr]);
   }
 
+  _getGhostRow() {
+    const minRowStop = this.roundMode === 'bin-drop' ? 1 : 0;
+    let gr = this.pieceRow;
+    while (gr > minRowStop && this._canPlaceAt(this.pieceCol, gr - 1)) {
+      gr -= 1;
+    }
+    return gr;
+  }
+
   _renderFallingPiece() {
     while (this.pieceGroup.children.length > 0) {
       const ch = this.pieceGroup.children[0];
       this.pieceGroup.remove(ch);
       disposeObject3D(ch);
     }
+    if (this.ghostGroup) {
+      while (this.ghostGroup.children.length > 0) {
+        const ch = this.ghostGroup.children[0];
+        this.ghostGroup.remove(ch);
+        disposeObject3D(ch);
+      }
+      const ghostRow = this._getGhostRow();
+      if (ghostRow < this.pieceRow) {
+        const ghostCells = this._getCurrentCells(this.pieceCol, ghostRow);
+        for (const [c, r] of ghostCells) {
+          const gm = new THREE.Mesh(
+            new THREE.BoxGeometry(CELL * 0.88, CELL * 0.88, CELL * 0.8),
+            new THREE.MeshBasicMaterial({ color: this.pieceColor, transparent: true, opacity: 0.24 })
+          );
+          const pos = this._cellToWorld(c, r);
+          gm.position.set(pos.x, pos.y, pos.z);
+          this.ghostGroup.add(gm);
+        }
+      }
+    }
+
     const cells = this._getCurrentCells();
     cells.forEach(([c, r], idx) => {
       const lbl = this.roundMode === 'bin-drop' && idx === 0 ? this.pieceLabel : '';
@@ -338,6 +381,8 @@ export class ArcadeTetrisMathGame extends MiniGame {
     if (this.locked) return;
     if (this._canPlaceAt(this.pieceCol + dc, this.pieceRow)) {
       this.pieceCol += dc;
+      // Moving while landed refreshes lock delay so player can adjust smoothly!
+      if (this.isGrounded) this.lockTimer = 0;
       this.ctx.audio.playClick();
       this._renderFallingPiece();
     }
@@ -346,10 +391,18 @@ export class ArcadeTetrisMathGame extends MiniGame {
   _rotatePiece() {
     if (this.locked || this.roundMode === 'bin-drop') return;
     const nextRot = (this.rotIndex + 1) % PIECE_SHAPES[this.shapeKey].length;
-    for (const kick of [0, -1, 1, -2]) {
-      if (this._canPlaceAt(this.pieceCol + kick, this.pieceRow, nextRot)) {
+    // Full 2D SRS wall, floor, and tuck kicks so you can ALWAYS rotate even after landing on the stack!
+    const kicks = [
+      [0, 0], [0, -1], [-1, 0], [1, 0], [0, 1], [-1, 1], [1, 1], [-2, 0], [2, 0], [0, 2]
+    ];
+    for (const [dc, dr] of kicks) {
+      if (this._canPlaceAt(this.pieceCol + dc, this.pieceRow + dr, nextRot)) {
         this.rotIndex = nextRot;
-        this.pieceCol += kick;
+        this.pieceCol += dc;
+        this.pieceRow += dr;
+        // Rotating refreshes lock delay so player can rotate after landing!
+        this.lockTimer = 0;
+        this.isGrounded = false;
         this.ctx.audio.playHop();
         this._renderFallingPiece();
         return;
@@ -365,9 +418,12 @@ export class ArcadeTetrisMathGame extends MiniGame {
     const adjCol = maxC >= WELL_COLS ? clamped - (maxC - (WELL_COLS - 1)) : clamped;
     if (this._canPlaceAt(adjCol, this.pieceRow)) {
       this.pieceCol = adjCol;
+      if (this.isGrounded) this.lockTimer = 0;
       this._renderFallingPiece();
     }
-    this._hardDrop();
+    if (this.roundMode === 'bin-drop') {
+      this._hardDrop();
+    }
   }
 
   _hardDrop() {
@@ -445,14 +501,24 @@ export class ArcadeTetrisMathGame extends MiniGame {
 
   onUpdate(dt) {
     if (this.locked) return;
-    this.fallTimer += dt;
-    if (this.fallTimer >= this.dropSpeed) {
-      this.fallTimer = 0;
-      const minRowStop = this.roundMode === 'bin-drop' ? 1 : 0;
-      if (this.pieceRow > minRowStop && this._canPlaceAt(this.pieceCol, this.pieceRow - 1)) {
+    const minRowStop = this.roundMode === 'bin-drop' ? 1 : 0;
+    const canFall = this.pieceRow > minRowStop && this._canPlaceAt(this.pieceCol, this.pieceRow - 1);
+
+    if (canFall) {
+      this.isGrounded = false;
+      this.lockTimer = 0;
+      this.fallTimer += dt;
+      if (this.fallTimer >= this.dropSpeed) {
+        this.fallTimer = 0;
         this.pieceRow -= 1;
         this._renderFallingPiece();
-      } else {
+      }
+    } else {
+      // Generous SRS lock delay (1.6s) after landing so player can still rotate & slide into the gap!
+      this.isGrounded = true;
+      this.lockTimer += dt;
+      if (this.lockTimer >= 1.6) {
+        this.lockTimer = 0;
         this._lockPiece();
       }
     }

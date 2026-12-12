@@ -91,16 +91,23 @@ export class ArcadePinballWizardGame extends MiniGame {
     topWall.position.set(0, 0.3, -HALF_L - 0.15);
     this.group.add(topWall);
 
-    // Angled Drain Inlanes directing toward Flippers
-    for (const sx of [-1, 1]) {
-      const guide = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.5, 0.28), wallMat);
-      guide.position.set(sx * 2.58, 0.25, 3.65);
-      guide.rotation.y = sx * 0.45;
+    // Solid Angled Pink Drain Inlane Rails connecting flush from side walls to flipper pivots!
+    this.guideSegments = [
+      { ax: -HALF_W - 0.05, az: 3.22, bx: -1.75, bz: 4.3, halfThick: 0.16 },
+      { ax: HALF_W + 0.05, az: 3.22, bx: 1.75, bz: 4.3, halfThick: 0.16 }
+    ];
+    for (const seg of this.guideSegments) {
+      const dx = seg.bx - seg.ax;
+      const dz = seg.bz - seg.az;
+      const len = Math.hypot(dx, dz);
+      const guide = new THREE.Mesh(new THREE.BoxGeometry(len, 0.5, seg.halfThick * 2), wallMat);
+      guide.position.set((seg.ax + seg.bx) * 0.5, 0.25, (seg.az + seg.bz) * 0.5);
+      guide.rotation.y = -Math.atan2(dz, dx);
       this.group.add(guide);
     }
 
-    // Two Glowing Triangular Neon Slingshot Kickers above the Flippers!
-    const slingGeo = new THREE.CylinderGeometry(0.62, 0.62, 0.42, 3);
+    // Two Glowing Triangular Neon Slingshot Kickers above the Flippers (generous clearance all around!)
+    const slingGeo = new THREE.CylinderGeometry(0.52, 0.52, 0.42, 3);
     slingGeo.userData.__shared = true;
     for (const sx of [-1, 1]) {
       const sMat = new THREE.MeshStandardMaterial({
@@ -110,10 +117,10 @@ export class ArcadePinballWizardGame extends MiniGame {
         roughness: 0.22
       });
       const mesh = new THREE.Mesh(slingGeo, sMat);
-      mesh.position.set(sx * 2.32, 0.22, 2.25);
+      mesh.position.set(sx * 2.05, 0.22, 1.95);
       mesh.rotation.y = sx > 0 ? Math.PI / 6 : -Math.PI / 6;
       this.group.add(mesh);
-      this.slingshots.push({ x: sx * 2.32, z: 2.25, r: 0.64, side: sx, mesh, flash: 0 });
+      this.slingshots.push({ x: sx * 2.05, z: 1.95, r: 0.54, side: sx, mesh, flash: 0 });
     }
 
     // Active Left & Right Neon Flippers!
@@ -200,11 +207,11 @@ export class ArcadePinballWizardGame extends MiniGame {
 
     // 5 Pop-Bumpers with white-hot expanding flash halo rings!
     const bumperSpecs = [
-      { x: -1.65, z: -2.4, color: 0xec4899 },
-      { x: 1.65, z: -2.4, color: 0x22d3ee },
-      { x: 0, z: -0.7, color: 0xfacc15 },
-      { x: -1.85, z: 0.75, color: 0xa855f7 },
-      { x: 1.85, z: 0.75, color: 0x4ade80 }
+      { x: -1.65, z: -2.65, color: 0xec4899 },
+      { x: 1.65, z: -2.65, color: 0x22d3ee },
+      { x: 0, z: -1.15, color: 0xfacc15 },
+      { x: -1.85, z: 0.25, color: 0xa855f7 },
+      { x: 1.85, z: 0.25, color: 0x4ade80 }
     ];
     const ringGeo = new THREE.RingGeometry(0.75, 0.92, 24);
     ringGeo.userData.__shared = true;
@@ -316,6 +323,51 @@ export class ArcadePinballWizardGame extends MiniGame {
   }
 
   /**
+   * Solid static line-segment collision for the angled pink inlane rails!
+   * Prevents the ball from EVER passing through the pink rectangles and funnels it smoothly to the flippers.
+   */
+  _collideWallSegment(ax, az, bx, bz, halfThick = 0.16, bounce = 0.42) {
+    const abx = bx - ax;
+    const abz = bz - az;
+    const abLenSq = abx * abx + abz * abz || 1;
+    const apx = this.ballPos.x - ax;
+    const apz = this.ballPos.y - az;
+    const t = THREE.MathUtils.clamp((apx * abx + apz * abz) / abLenSq, 0, 1);
+    const cx = ax + abx * t;
+    const cz = az + abz * t;
+    const dx = this.ballPos.x - cx;
+    const dz = this.ballPos.y - cz;
+    const dist = Math.hypot(dx, dz);
+    const minDist = BALL_R + halfThick;
+
+    if (dist < minDist) {
+      let nx, nz;
+      if (dist > 0.0001) {
+        nx = dx / dist;
+        nz = dz / dist;
+      } else {
+        // Fallback normal pointing upward into the playfield (-Z)
+        const abLen = Math.sqrt(abLenSq);
+        nx = -abz / abLen;
+        nz = abx / abLen;
+        if (nz > 0) {
+          nx = -nx;
+          nz = -nz;
+        }
+      }
+      this.ballPos.x = cx + nx * (minDist + 0.015);
+      this.ballPos.y = cz + nz * (minDist + 0.015);
+      const dot = this.ballVel.x * nx + this.ballVel.y * nz;
+      if (dot < 0) {
+        this.ballVel.x -= (1 + bounce) * dot * nx;
+        this.ballVel.y -= (1 + bounce) * dot * nz;
+      }
+      return true;
+    }
+    return false;
+  }
+
+  /**
    * Real line-segment swept collision for a pinball flipper!
    * Pushes ball cleanly off flipper blade & launches with tip-leverage spin.
    */
@@ -368,15 +420,18 @@ export class ArcadePinballWizardGame extends MiniGame {
     if (this.leftFlipActive > 0) this.leftFlipActive = Math.max(0, this.leftFlipActive - dt);
     if (this.rightFlipActive > 0) this.rightFlipActive = Math.max(0, this.rightFlipActive - dt);
 
-    const targetL = this.leftFlipActive > 0 ? 0.56 : -0.36;
-    const targetR = this.rightFlipActive > 0 ? -0.56 : 0.36;
-    this.leftAngle += (targetL - this.leftAngle) * Math.min(1, dt * 28);
-    this.rightAngle += (targetR - this.rightAngle) * Math.min(1, dt * 28);
+    const leftHeld = this.leftFlipActive > 0 || this.isKeyDown('ArrowLeft') || this.isKeyDown('KeyA') || this.isKeyDown('KeyZ');
+    const rightHeld = this.rightFlipActive > 0 || this.isKeyDown('ArrowRight') || this.isKeyDown('KeyD') || this.isKeyDown('Slash');
+
+    const targetL = leftHeld ? 0.58 : -0.36;
+    const targetR = rightHeld ? -0.58 : 0.36;
+    this.leftAngle += (targetL - this.leftAngle) * Math.min(1, dt * 30);
+    this.rightAngle += (targetR - this.rightAngle) * Math.min(1, dt * 30);
     this.leftFlipPivot.rotation.y = this.leftAngle;
     this.rightFlipPivot.rotation.y = this.rightAngle;
 
-    const leftSwingingUp = this.leftFlipActive > 0.05 || this.leftAngle > prevLeft + 0.02;
-    const rightSwingingUp = this.rightFlipActive > 0.05 || this.rightAngle < prevRight - 0.02;
+    const leftSwingingUp = this.leftFlipActive > 0.04 || this.leftAngle > prevLeft + 0.015;
+    const rightSwingingUp = this.rightFlipActive > 0.04 || this.rightAngle < prevRight - 0.015;
 
     for (const b of this.bumpers) {
       if (b.flash > 0) b.flash = Math.max(0, b.flash - dt);
@@ -395,102 +450,108 @@ export class ArcadePinballWizardGame extends MiniGame {
     if (this.locked) return;
 
     if (!this.inShooter) {
-      // Slanted table downward gravity (+Z)
-      this.ballVel.y += 11.4 * dt;
-      this.ballPos.x += this.ballVel.x * dt;
-      this.ballPos.y += this.ballVel.y * dt;
-
-      // Side & top wall rebounds
-      if (this.ballPos.x < -HALF_W + BALL_R) {
-        this.ballPos.x = -HALF_W + BALL_R;
-        this.ballVel.x = Math.abs(this.ballVel.x) * 0.88;
-      } else if (this.ballPos.x > HALF_W - BALL_R) {
-        this.ballPos.x = HALF_W - BALL_R;
-        this.ballVel.x = -Math.abs(this.ballVel.x) * 0.88;
-      }
-      if (this.ballPos.y < -HALF_L + BALL_R) {
-        this.ballPos.y = -HALF_L + BALL_R;
-        this.ballVel.y = Math.abs(this.ballVel.y) * 0.88;
-      }
-
-      // Passive angled gutter return toward flipper zone
-      if (this.ballPos.y > 2.85 && Math.abs(this.ballPos.x) > 1.75) {
-        this.ballVel.x -= Math.sign(this.ballPos.x) * 14 * dt;
-      }
-
-      // Real line-segment swept Flipper Collisions!
-      // Left flipper segment from (-1.75, 4.3) along local +X rotated by +leftAngle around Y -> (cos(a), -sin(a))
+      // Run 4 physics substeps so fast pinballs NEVER tunnel through pink guide rails or flippers!
+      const SUBSTEPS = 4;
+      const subDt = dt / SUBSTEPS;
       const lTipX = -1.75 + Math.cos(this.leftAngle) * FLIPPER_LEN;
       const lTipZ = 4.3 - Math.sin(this.leftAngle) * FLIPPER_LEN;
-      this._collideFlipper(-1.75, 4.3, lTipX, lTipZ, leftSwingingUp);
-
-      // Right flipper segment from (1.75, 4.3) along local -X rotated by rightAngle around Y -> (-cos(a), +sin(a))
       const rTipX = 1.75 - Math.cos(this.rightAngle) * FLIPPER_LEN;
       const rTipZ = 4.3 + Math.sin(this.rightAngle) * FLIPPER_LEN;
-      this._collideFlipper(1.75, 4.3, rTipX, rTipZ, rightSwingingUp);
 
-      // Triangular Slingshot Kickers!
-      for (const s of this.slingshots) {
-        const dx = this.ballPos.x - s.x;
-        const dz = this.ballPos.y - s.z;
-        const d = Math.hypot(dx, dz);
-        if (d < s.r + BALL_R && d > 0.001) {
-          const nx = dx / d;
-          const nz = dz / d;
-          this.ballPos.x = s.x + nx * (s.r + BALL_R + 0.03);
-          this.ballPos.y = s.z + nz * (s.r + BALL_R + 0.03);
-          this.ballVel.set(-s.side * 9.5 + nx * 3.5, -11.5);
-          s.flash = 0.25;
-          this.ctx.audio.playBoing();
-          this.ctx.fx.burstStars(new THREE.Vector3(s.x, 0.55, s.z), 10);
-          if (this._addScore(50, new THREE.Vector3(s.x, 0.7, s.z))) return;
+      for (let step = 0; step < SUBSTEPS; step++) {
+        // Slanted table downward gravity (+Z) + speed cap
+        this.ballVel.y += 11.4 * subDt;
+        const curSpd = this.ballVel.length();
+        if (curSpd > 19.5) this.ballVel.multiplyScalar(19.5 / curSpd);
+        this.ballPos.x += this.ballVel.x * subDt;
+        this.ballPos.y += this.ballVel.y * subDt;
+
+        // Side & top wall rebounds
+        if (this.ballPos.x < -HALF_W + BALL_R) {
+          this.ballPos.x = -HALF_W + BALL_R;
+          this.ballVel.x = Math.abs(this.ballVel.x) * 0.88;
+        } else if (this.ballPos.x > HALF_W - BALL_R) {
+          this.ballPos.x = HALF_W - BALL_R;
+          this.ballVel.x = -Math.abs(this.ballVel.x) * 0.88;
         }
-      }
+        if (this.ballPos.y < -HALF_L + BALL_R) {
+          this.ballPos.y = -HALF_L + BALL_R;
+          this.ballVel.y = Math.abs(this.ballVel.y) * 0.88;
+        }
 
-      // Top A / B / C Bonus Rollover Lanes!
-      for (const lane of this.rollovers) {
-        if (!lane.lit && Math.hypot(this.ballPos.x - lane.x, this.ballPos.y - lane.z) < 0.78) {
-          lane.lit = true;
-          lane.mat.opacity = 0.95;
-          this.ctx.audio.playHolidayChime();
-          this.ctx.fx.burstStars(new THREE.Vector3(lane.x, 0.45, lane.z), 10);
-          if (this._addScore(75, new THREE.Vector3(lane.x, 0.6, lane.z))) return;
+        // Solid Pink Inlane Guide Rails!
+        for (const seg of this.guideSegments) {
+          this._collideWallSegment(seg.ax, seg.az, seg.bx, seg.bz, seg.halfThick, 0.35);
+        }
 
-          if (this.rollovers.every((r) => r.lit)) {
-            this.ctx.fx.burstConfetti(new THREE.Vector3(0, 1.0, -4.3), [0x4ade80, 0xfacc15, 0x38bdf8], 24);
-            this.ctx.hud.flashBanner('✨ A-B-C SUPER LANE BONUS +200!', 'success');
-            this.rollovers.forEach((r) => {
-              r.lit = false;
-              r.mat.opacity = 0.32;
-            });
-            if (this._addScore(200, new THREE.Vector3(0, 1.2, -4.3))) return;
+        // Real line-segment swept Flipper Collisions!
+        this._collideFlipper(-1.75, 4.3, lTipX, lTipZ, leftSwingingUp);
+        this._collideFlipper(1.75, 4.3, rTipX, rTipZ, rightSwingingUp);
+
+        // Triangular Slingshot Kickers!
+        for (const s of this.slingshots) {
+          const dx = this.ballPos.x - s.x;
+          const dz = this.ballPos.y - s.z;
+          const d = Math.hypot(dx, dz);
+          if (d < s.r + BALL_R && d > 0.001) {
+            const nx = dx / d;
+            const nz = dz / d;
+            this.ballPos.x = s.x + nx * (s.r + BALL_R + 0.03);
+            this.ballPos.y = s.z + nz * (s.r + BALL_R + 0.03);
+            this.ballVel.set(-s.side * 9.5 + nx * 3.5, -11.5);
+            s.flash = 0.25;
+            this.ctx.audio.playBoing();
+            this.ctx.fx.burstStars(new THREE.Vector3(s.x, 0.55, s.z), 10);
+            if (this._addScore(50, new THREE.Vector3(s.x, 0.7, s.z))) return;
           }
         }
-      }
 
-      // Pop-bumper collisions with white-hot ring bursts!
-      for (const b of this.bumpers) {
-        const dx = this.ballPos.x - b.x;
-        const dz = this.ballPos.y - b.z;
-        const d = Math.hypot(dx, dz);
-        if (d < b.r + BALL_R && d > 0.001) {
-          const nx = dx / d;
-          const nz = dz / d;
-          this.ballPos.x = b.x + nx * (b.r + BALL_R + 0.03);
-          this.ballPos.y = b.z + nz * (b.r + BALL_R + 0.03);
-          this.ballVel.set(nx * 10.8, nz * 10.8);
-          b.flash = 0.28;
-          this.ctx.audio.playXylophone(b.idx + 1);
-          this.ctx.engine.shake(0.14, 0.1);
-          this.ctx.fx.burstStars(new THREE.Vector3(b.x, 0.7, b.z), 14);
-          if (this._addScore(100, new THREE.Vector3(b.x, 0.8, b.z))) return;
+        // Top A / B / C Bonus Rollover Lanes!
+        for (const lane of this.rollovers) {
+          if (!lane.lit && Math.hypot(this.ballPos.x - lane.x, this.ballPos.y - lane.z) < 0.78) {
+            lane.lit = true;
+            lane.mat.opacity = 0.95;
+            this.ctx.audio.playHolidayChime();
+            this.ctx.fx.burstStars(new THREE.Vector3(lane.x, 0.45, lane.z), 10);
+            if (this._addScore(75, new THREE.Vector3(lane.x, 0.6, lane.z))) return;
+
+            if (this.rollovers.every((r) => r.lit)) {
+              this.ctx.fx.burstConfetti(new THREE.Vector3(0, 1.0, -4.3), [0x4ade80, 0xfacc15, 0x38bdf8], 24);
+              this.ctx.hud.flashBanner('✨ A-B-C SUPER LANE BONUS +200!', 'success');
+              this.rollovers.forEach((r) => {
+                r.lit = false;
+                r.mat.opacity = 0.32;
+              });
+              if (this._addScore(200, new THREE.Vector3(0, 1.2, -4.3))) return;
+            }
+          }
         }
-      }
 
-      // Drain below flippers cleanly resets to shooter
-      if (this.ballPos.y > HALF_L - 0.35) {
-        this.ctx.audio.playWrong();
-        this._teeUpBall();
+        // Pop-bumper collisions with white-hot ring bursts!
+        for (const b of this.bumpers) {
+          const dx = this.ballPos.x - b.x;
+          const dz = this.ballPos.y - b.z;
+          const d = Math.hypot(dx, dz);
+          if (d < b.r + BALL_R && d > 0.001) {
+            const nx = dx / d;
+            const nz = dz / d;
+            this.ballPos.x = b.x + nx * (b.r + BALL_R + 0.03);
+            this.ballPos.y = b.z + nz * (b.r + BALL_R + 0.03);
+            this.ballVel.set(nx * 10.8, nz * 10.8);
+            b.flash = 0.28;
+            this.ctx.audio.playXylophone(b.idx + 1);
+            this.ctx.engine.shake(0.14, 0.1);
+            this.ctx.fx.burstStars(new THREE.Vector3(b.x, 0.7, b.z), 14);
+            if (this._addScore(100, new THREE.Vector3(b.x, 0.8, b.z))) return;
+          }
+        }
+
+        // Drain below flippers cleanly resets to shooter
+        if (this.ballPos.y > HALF_L - 0.35) {
+          this.ctx.audio.playWrong();
+          this._teeUpBall();
+          break;
+        }
       }
     }
 

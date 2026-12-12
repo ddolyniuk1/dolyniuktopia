@@ -96,9 +96,25 @@ export class PhysicsDrawQGame extends MiniGame {
     window.addEventListener('pointerup', this._onPointerUp);
     window.addEventListener('pointercancel', this._onPointerUp);
 
-    this.world.onCollision = (a, b, speed) => {
+    this.world.onCollision = (a, b, speed, contact) => {
       if (speed > 2.6) {
         this.ctx.audio.playWoodHit(Math.min(0.8, speed / 14));
+      }
+      if (this.puzzleState && this.puzzleState.seesawPlank && !this.puzzleState.launched) {
+        const plank = this.puzzleState.seesawPlank;
+        const other = a === plank ? b : b === plank ? a : null;
+        const ball = this.puzzleState.ball;
+        if (other && other !== ball && !other.isStatic && (contact?.px > 0.5 || other.x > 0.5) && speed > 1.2) {
+          if (ball && ball.x < -0.5 && ball.y < 3.6) {
+            this.puzzleState.launched = true;
+            const power = Math.min(1.25, Math.max(0.92, (speed * Math.sqrt(other.mass || 1)) / 9.0));
+            plank.omega = Math.min(plank.omega, -5.2);
+            ball.vx = -5.4 * power;
+            ball.vy = 9.8 * power;
+            this.ctx.audio.playBoing();
+            this.ctx.fx.burstStars(new THREE.Vector3(ball.x, ball.y, 0.4), 12);
+          }
+        }
       }
       if (this.puzzleState && this.puzzleState.type === 'two-balls') {
         const isPair =
@@ -352,7 +368,7 @@ export class PhysicsDrawQGame extends MiniGame {
         spoken: 'Take your time! Draw a bridge across the gap, then the blue ball will roll right into the star!'
       });
     } else if (id === 'seesaw-launch') {
-      // Big forgiving seesaw + tall backboard behind the star basket so the ball lands right in!
+      // Cradled seesaw catapult — WAITS calmly for your first drawing so the ball NEVER rolls off before you draw!
       this._addStaticBox(0, 0.25, 18.4, 0.6, 0x475569);
       addSideWalls();
       const fulcrum = new THREE.Mesh(
@@ -362,45 +378,80 @@ export class PhysicsDrawQGame extends MiniGame {
       fulcrum.position.set(0, 1.25, -0.15);
       this.roundGroup.add(fulcrum);
 
-      const plank = this.world.addBox(0, 2.05, 8.0, 0.4, {
-        density: 1.0,
-        friction: 0.6,
-        restitution: 0.22,
-        angle: 0.14
-      });
-      const plankMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(8.0, 0.4, 0.88),
-        new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.5 })
+      // Low rubber rest block under the left end so seesaw rests gently at launch angle without over-tipping
+      this._addStaticBox(-3.45, 0.92, 0.85, 0.78, 0x64748b, { friction: 0.5, restitution: 0.05 });
+
+      // Compound seesaw plank with tiny left cradle stop lip so the red ball stays seated until launched!
+      const startAng = 0.14;
+      const cosA = Math.cos(startAng);
+      const sinA = Math.sin(startAng);
+      const rotPt = (lx, ly) => ({ x: lx * cosA - ly * sinA, y: 2.05 + lx * sinA + ly * cosA });
+      const plankVerts = [
+        rotPt(-4.0, -0.2), rotPt(4.0, -0.2), rotPt(4.0, 0.2), rotPt(-4.0, 0.2)
+      ];
+      const lipVerts = [
+        rotPt(-4.0, 0.2), rotPt(-3.68, 0.2), rotPt(-3.68, 0.42), rotPt(-4.0, 0.42)
+      ];
+      const plank = this.world.addCompoundFromWorldShapes(
+        [
+          { type: 'poly', verts: plankVerts },
+          { type: 'poly', verts: lipVerts }
+        ],
+        {
+          density: 0.95,
+          friction: 0.72,
+          restitution: 0.25
+        }
       );
-      plankMesh.castShadow = true;
-      this.roundGroup.add(plankMesh);
-      plank.mesh = plankMesh;
+      const plankGroup = new THREE.Group();
+      const plankMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.48 });
+      const lipMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4 });
+      for (let si = 0; si < plank.shapes.length; si++) {
+        const sh = plank.shapes[si];
+        const shape = new THREE.Shape();
+        sh.verts.forEach((v, idx) => {
+          if (idx === 0) shape.moveTo(v.x, v.y);
+          else shape.lineTo(v.x, v.y);
+        });
+        shape.closePath();
+        const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.88, bevelEnabled: false });
+        geo.translate(0, 0, -0.44);
+        const m = new THREE.Mesh(geo, si === 0 ? plankMat : lipMat);
+        m.castShadow = true;
+        plankGroup.add(m);
+      }
+      plankGroup.position.set(plank.x, plank.y, 0);
+      this.roundGroup.add(plankGroup);
+      plank.mesh = plankGroup;
       this.world.addPinJoint(plank, 0, 2.05);
 
-      // Generous star shelf & safety backstop on the left
-      this._addStaticBox(-6.4, 3.8, 4.2, 0.44, 0x10b981);
-      const ball = this._addDynamicBall(-2.7, 2.25, 0.54, 0xf43f5e);
-      const goal = this._addGoalZone(-6.4, 5.1, 3.6, 2.2);
+      // Generous star shelf extending flush to the left wall so launched ball lands right in!
+      this._addStaticBox(-6.6, 3.8, 4.6, 0.44, 0x10b981);
+      // Red ball seated directly on the tilted plank cradle (no initial drop!)
+      const ballPos = rotPt(-2.95, 0.76);
+      const ball = this._addDynamicBall(ballPos.x, ballPos.y, 0.54, 0xf43f5e, { density: 0.85, restitution: 0.35 });
+      const goal = this._addGoalZone(-6.5, 5.1, 3.8, 2.2);
+      this.waitingForDraw = true;
 
       // Glowing yellow drop target ring on the right side
       const targetRing = new THREE.Mesh(
         new THREE.RingGeometry(0.6, 0.85, 24),
-        new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide, transparent: true, opacity: 0.55 })
+        new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide, transparent: true, opacity: 0.65 })
       );
-      targetRing.position.set(2.8, 5.8, -0.1);
+      targetRing.position.set(2.9, 5.8, -0.1);
       this.roundGroup.add(targetRing);
 
       this._buildHintGhost([
-        { x: 2.1, y: 6.4 },
-        { x: 3.5, y: 6.4 },
-        { x: 3.5, y: 5.2 },
-        { x: 2.1, y: 5.2 },
-        { x: 2.1, y: 6.4 }
+        { x: 2.2, y: 6.4 },
+        { x: 3.6, y: 6.4 },
+        { x: 3.6, y: 5.2 },
+        { x: 2.2, y: 5.2 },
+        { x: 2.2, y: 6.4 }
       ]);
-      this.puzzleState = { type: 'zone', ball, goal };
+      this.puzzleState = { type: 'zone', ball, goal, seesawPlank: plank, launched: false };
       this.ctx.hud.setPrompt({
         display: '⚖️ Tap or draw a heavy shape inside the yellow circle to launch the ball!',
-        spoken: 'Tap or draw a big heavy shape inside the yellow circle on the right to launch the red ball into the star!'
+        spoken: 'Take your time! Tap or draw a heavy shape inside the yellow circle on the right to launch the red ball into the star!'
       });
     } else if (id === 'touch-left-wall') {
       // Smooth floor toward glowing golden wall on the left
@@ -421,7 +472,8 @@ export class PhysicsDrawQGame extends MiniGame {
       // Friendly tippable cup perched on a small rounded stand so ANY tap/weight on the right rim tips it over!
       this._addStaticBox(0, 0.25, 18.4, 0.6, 0x475569);
       addSideWalls();
-      this._addStaticBox(-1.4, 0.9, 1.0, 0.7, 0xf59e0b); // Narrow pedestal so cup tips super easily!
+      this._addStaticBox(-1.2, 0.9, 1.2, 0.7, 0xf59e0b); // Centered stand so cup never tips before you draw!
+      this.waitingForDraw = true;
 
       const cupX = -1.2;
       const cupY = 1.3;
@@ -474,6 +526,7 @@ export class PhysicsDrawQGame extends MiniGame {
       this._addStaticBox(5.2, 3.2, 4.8, 0.45, 0x6366f1, { angle: 0.06 });
       const ball = this._addDynamicBall(-5.6, 4.1, 0.55, 0x38bdf8);
       const ball2 = this._addDynamicBall(5.6, 4.1, 0.55, 0xfb7185);
+      this.waitingForDraw = true;
       this._buildHintGhost([
         { x: -3.0, y: 3.0 },
         { x: 0, y: 2.7 },

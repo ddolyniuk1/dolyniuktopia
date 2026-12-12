@@ -178,20 +178,20 @@ export class PhysicsMarbleRampGame extends MiniGame {
     let pickRadius = 1.6;
 
     if (kind === 'ramp') {
-      body = this.world.addBox(x, y, 3.6, 0.38, {
+      body = this.world.addBox(x, y, 4.2, 0.38, {
         isStatic: true,
         angle,
-        friction: 0.14,
-        restitution: 0.28,
+        friction: 0.12,
+        restitution: 0.25,
         userData: { kind: 'ramp' }
       });
       const plank = new THREE.Mesh(
-        new THREE.BoxGeometry(3.6, 0.38, 0.9),
+        new THREE.BoxGeometry(4.2, 0.38, 0.9),
         new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.35, metalness: 0.15 })
       );
       plank.castShadow = true;
       group.add(plank);
-      pickRadius = 1.9;
+      pickRadius = 2.2;
     } else if (kind === 'bounce') {
       body = this.world.addBox(x, y, 2.5, 0.42, {
         isStatic: true,
@@ -287,37 +287,37 @@ export class PhysicsMarbleRampGame extends MiniGame {
     this._addFixedWall(9.05, 4.4, 0.4, 9.2, 0x334155);
 
     const levels = [
-      // 0: Super inviting starter ramp (already tilted nicely — just drag it under the yellow drop line!)
+      // 0: Starter ramp — gray ramp sits squarely under the dispenser funnel so marble ALWAYS catches & rolls right!
       {
         spawn: { x: -5.6, y: 7.4 },
-        goal: { x: 4.8, y: 1.6 },
-        prompt: '🎢 Drag the blue ramp under the yellow marble, then tap Drop Marble!',
+        goal: { x: 4.6, y: 1.5 },
+        prompt: '🎢 Bridge the gray ramp to the green star bucket, then Drop Marble!',
         build: () => {
-          this._addFixedWall(-3.2, 4.4, 4.8, 0.38, 0x64748b, -0.34);
-          this._addMovablePiece('ramp', 2.2, 5.4, -0.32);
+          this._addFixedWall(-4.2, 4.7, 5.4, 0.38, 0x64748b, -0.32);
+          this._addMovablePiece('ramp', 2.4, 5.4, -0.32);
         }
       },
-      // 1: Friendly Zig-Zag with 2 pre-angled ramps
+      // 1: Friendly Zig-Zag with gray catch ramp extending cleanly past the dispenser funnel!
       {
         spawn: { x: -5.8, y: 7.5 },
         goal: { x: -4.8, y: 1.6 },
         prompt: '🎢 Place both blue ramps to zig-zag the marble around the middle wall!',
         build: () => {
-          this._addFixedWall(-2.0, 4.8, 6.2, 0.4, 0x64748b, -0.22);
+          this._addFixedWall(-3.4, 5.3, 6.8, 0.4, 0x64748b, -0.27);
           this._addChimePeg(3.2, 5.2);
-          this._addMovablePiece('ramp', 3.6, 6.0, 0.34);
-          this._addMovablePiece('ramp', 0.5, 2.7, 0.28);
+          this._addMovablePiece('ramp', 3.4, 6.0, 0.34);
+          this._addMovablePiece('ramp', 0.4, 2.7, 0.28);
         }
       },
-      // 2: Bouncy Trampoline Jump over a friendly low wall!
+      // 2: Bouncy Trampoline Jump — upper gray ramp extends 1.16u past dispenser funnel!
       {
         spawn: { x: -6.0, y: 7.5 },
         goal: { x: 5.4, y: 1.8 },
         prompt: '🤸 Place the pink trampoline to bounce the marble over the wall!',
         build: () => {
           this._addFixedWall(0.5, 1.9, 0.52, 3.0, 0x64748b);
-          this._addFixedWall(-4.2, 5.1, 4.2, 0.38, 0x64748b, -0.34);
-          this._addMovablePiece('bounce', -2.6, 2.1, -0.22);
+          this._addFixedWall(-4.8, 5.3, 5.0, 0.38, 0x64748b, -0.34);
+          this._addMovablePiece('bounce', -2.4, 2.1, -0.22);
           this._addMovablePiece('ramp', 4.2, 5.5, -0.26);
         }
       },
@@ -335,7 +335,7 @@ export class PhysicsMarbleRampGame extends MiniGame {
           this._addMovablePiece('ramp', 4.2, 4.8, -0.28);
         }
       },
-      // 4: Fun Grand Contraption
+      // 4: Fun Grand Contraption — starter ramp centered cleanly under dispenser!
       {
         spawn: { x: -6.2, y: 7.6 },
         goal: { x: 5.8, y: 3.4 },
@@ -343,8 +343,8 @@ export class PhysicsMarbleRampGame extends MiniGame {
         build: () => {
           this._addFixedWall(-1.5, 1.9, 0.5, 3.0, 0x64748b);
           this._addChimePeg(1.0, 5.8);
-          this._addMovablePiece('ramp', -4.8, 4.8, -0.34);
-          this._addMovablePiece('bounce', -3.2, 2.0, -0.24);
+          this._addMovablePiece('ramp', -5.2, 5.0, -0.34);
+          this._addMovablePiece('bounce', -3.0, 2.0, -0.24);
           this._addMovablePiece('bounce', 1.5, 1.9, -0.24);
           this._addMovablePiece('ramp', 4.8, 5.6, -0.24);
         }
