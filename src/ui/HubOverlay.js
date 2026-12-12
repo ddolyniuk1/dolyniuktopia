@@ -66,6 +66,7 @@ export class HubOverlay {
           <div class="hub-filters-row">
             <div class="filter-group category-filters">
               <button class="filter-chip active" data-cat="all" type="button">🌟 All</button>
+              <button class="filter-chip" data-cat="action" type="button">🚀 Action & Arcade</button>
               <button class="filter-chip" data-cat="physics" type="button">🧩 Physics & Shapes</button>
               <button class="filter-chip" data-cat="math" type="button">🔢 Math</button>
               <button class="filter-chip" data-cat="reading" type="button">📖 Reading</button>

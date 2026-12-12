@@ -345,6 +345,11 @@ body {
   color: #a5f3fc;
 }
 
+.game-card-cat.action {
+  background: rgba(236, 72, 153, 0.34);
+  color: #fbcfe8;
+}
+
 .music-pill-group {
   display: inline-flex;
   align-items: center;
@@ -516,6 +521,37 @@ body {
 }
 .game-card[data-theme='center'] .game-card-title {
   background: linear-gradient(180deg, #ffffff 0%, #fef08a 55%, #f472b6 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.game-card[data-theme='legoland'] {
+  background: linear-gradient(160deg, #dc2626, #991b1b 55%, #1e3a8a);
+  border-color: #facc15;
+}
+.game-card[data-theme='legoland'] .game-card-title {
+  background: linear-gradient(180deg, #ffffff 0%, #fef08a 60%, #facc15 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.game-card[data-theme='mickey'] {
+  background: linear-gradient(160deg, #b91c1c, #111827 72%);
+  border-color: #facc15;
+}
+.game-card[data-theme='mickey'] .game-card-title {
+  background: linear-gradient(180deg, #ffffff 0%, #fef08a 65%, #fde047 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.game-card[data-theme='arcade'] {
+  background: radial-gradient(circle at top right, rgba(34, 211, 238, 0.25), transparent 55%),
+              linear-gradient(160deg, #1e1b4b, #3b0764);
+  border-color: #ec4899;
+}
+.game-card[data-theme='arcade'] .game-card-title {
+  background: linear-gradient(180deg, #ffffff 0%, #67e8f9 55%, #f472b6 100%);
   -webkit-background-clip: text;
   background-clip: text;
 }

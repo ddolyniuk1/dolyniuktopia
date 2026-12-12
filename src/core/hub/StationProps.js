@@ -505,6 +505,182 @@ export function buildPropForGame(hub, meta) {
         g.add(apple);
         return g;
       }
+      case 'center-neon-hockey': {
+        const g = new THREE.Group();
+        const puck = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.45, 0.45, 0.22, 18),
+          new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 0.55 })
+        );
+        puck.position.set(0, 0.14, 0.2);
+        const mallet1 = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.42, 0.42, 0.26, 16),
+          new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.45 })
+        );
+        mallet1.position.set(-0.5, 0.2, -0.2);
+        const mallet2 = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.42, 0.42, 0.26, 16),
+          new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xbe123c, emissiveIntensity: 0.45 })
+        );
+        mallet2.position.set(0.5, 0.2, -0.2);
+        g.add(puck, mallet1, mallet2);
+        return g;
+      }
+      case 'police-highway-pursuit': {
+        const g = new THREE.Group();
+        const cop = MeshFactory.createPoliceCruiser({ scale: 0.68 });
+        cop.position.set(-0.28, 0, 0.3);
+        const cone = new THREE.Mesh(
+          new THREE.ConeGeometry(0.24, 0.52, 10),
+          new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 })
+        );
+        cone.position.set(0.55, 0.26, -0.2);
+        g.add(cop, cone);
+        hub._cruisers.push(cop);
+        return g;
+      }
+      case 'spooky-skeleton-rhythm': {
+        const g = new THREE.Group();
+        const sk = MeshFactory.createSkeleton({ scale: 0.72, hatColor: 0xa855f7 });
+        sk.position.set(-0.25, 0, 0);
+        hub._skeletons.push(sk);
+        const key = MeshFactory.createBlockTile('🎸', {
+          width: 0.9,
+          height: 0.75,
+          depth: 0.2,
+          color: 0xa855f7,
+          bg: '#2e1065',
+          fg: '#4ade80'
+        });
+        key.position.set(0.48, 0.6, 0.2);
+        g.add(sk, key);
+        return g;
+      }
+      case 'avatar-bison-flight': {
+        const g = new THREE.Group();
+        const bison = MeshFactory.createSkyBisonBuddy({ scale: 0.6 });
+        bison.position.y = 0.6;
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(0.75, 0.08, 8, 20),
+          new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 0.55 })
+        );
+        ring.position.set(0, 0.9, -0.35);
+        g.add(bison, ring);
+        return g;
+      }
+      case 'christmas-sleigh-drops': {
+        const g = new THREE.Group();
+        const sleigh = new THREE.Mesh(
+          new THREE.BoxGeometry(1.1, 0.42, 0.65),
+          new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35 })
+        );
+        sleigh.position.set(0, 0.75, 0);
+        const gift = new THREE.Mesh(
+          new THREE.BoxGeometry(0.44, 0.44, 0.44),
+          new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.3 })
+        );
+        gift.position.set(0.15, 0.24, 0.38);
+        g.add(sleigh, gift);
+        return g;
+      }
+      case 'hanukkah-dreidel-arena': {
+        const g = new THREE.Group();
+        const dr1 = MeshFactory.createDreidel({ scale: 0.62, color: 0x38bdf8 });
+        dr1.position.set(-0.36, 0.1, 0.1);
+        const dr2 = MeshFactory.createDreidel({ scale: 0.62, color: 0xec4899 });
+        dr2.position.set(0.4, 0.1, -0.1);
+        g.add(dr1, dr2);
+        return g;
+      }
+      case 'blocks-claw-arcade': {
+        const g = new THREE.Group();
+        const nb = MeshFactory.createNumberblock(5, { scale: 0.68 });
+        nb.position.y = 0.02;
+        const claw = new THREE.Mesh(
+          new THREE.ConeGeometry(0.55, 0.55, 4),
+          new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.5, roughness: 0.25 })
+        );
+        claw.rotation.x = Math.PI;
+        claw.position.y = 1.6;
+        g.add(nb, claw);
+        return g;
+      }
+      case 'george-vine-runner': {
+        const g = new THREE.Group();
+        const m = MeshFactory.createCuriousMonkey({ scale: 0.66, wearingHat: false });
+        m.position.set(-0.24, 0, 0);
+        const b = MeshFactory.createBananaBunch({ scale: 0.9 });
+        b.position.set(0.52, 0.45, 0.1);
+        g.add(m, b);
+        return g;
+      }
+      case 'lego-grand-prix': {
+        const g = new THREE.Group();
+        const body = MeshFactory.createLegoBrick({ cols: 2, rows: 3, heightUnits: 1, color: 0xef4444, scale: 0.72 });
+        body.position.y = 0.2;
+        const wing = MeshFactory.createLegoBrick({ cols: 2, rows: 1, heightUnits: 1, color: 0xfacc15, scale: 0.62 });
+        wing.position.set(0, 0.52, -0.45);
+        g.add(body, wing);
+        return g;
+      }
+      case 'mickey-roadster-soccer': {
+        const g = new THREE.Group();
+        const ball = new THREE.Mesh(
+          new THREE.SphereGeometry(0.45, 16, 14),
+          new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfde047, emissiveIntensity: 0.25 })
+        );
+        ball.position.set(0.35, 0.45, 0.15);
+        const car = new THREE.Mesh(
+          new THREE.BoxGeometry(0.75, 0.36, 1.05),
+          new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.3 })
+        );
+        car.position.set(-0.35, 0.26, -0.1);
+        g.add(ball, car);
+        return g;
+      }
+      case 'minecraft-dungeon-quest': {
+        const g = new THREE.Group();
+        const em = MeshFactory.createVoxelBlock('emerald', { size: 0.65 });
+        em.position.set(0.32, 0.36, 0.1);
+        const sword = new THREE.Mesh(
+          new THREE.BoxGeometry(0.18, 1.25, 0.18),
+          new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 0.55 })
+        );
+        sword.position.set(-0.35, 0.65, 0);
+        sword.rotation.z = -0.32;
+        g.add(em, sword);
+        return g;
+      }
+      case 'circuit-laser-optics': {
+        const g = new THREE.Group();
+        const chip = MeshFactory.createMicrochip({ scale: 0.56, glowColor: 0x22d3ee });
+        chip.position.set(-0.35, 0, 0.2);
+        const led = MeshFactory.createCircuitLED({ color: 0xa855f7, lit: true, scale: 0.9 });
+        led.position.set(0.45, 0, -0.2);
+        const ray = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.06, 0.06, 1.1, 8),
+          new THREE.MeshBasicMaterial({ color: 0x22d3ee })
+        );
+        ray.rotation.z = Math.PI / 2;
+        ray.rotation.y = 0.45;
+        ray.position.set(0.05, 0.4, 0);
+        g.add(chip, led, ray);
+        return g;
+      }
+      case 'arcade-pinball-wizard': {
+        const g = new THREE.Group();
+        const bumper = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.45, 0.52, 0.36, 16),
+          new THREE.MeshStandardMaterial({ color: 0xec4899, emissive: 0xec4899, emissiveIntensity: 0.65 })
+        );
+        bumper.position.set(0, 0.35, -0.25);
+        const ball = new THREE.Mesh(
+          new THREE.SphereGeometry(0.26, 14, 14),
+          new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.75, roughness: 0.15 })
+        );
+        ball.position.set(0.35, 0.4, 0.42);
+        g.add(bumper, ball);
+        return g;
+      }
       default: {
         const t = MeshFactory.createBlockTile(meta.icon || '⭐', {
           width: 1.4,

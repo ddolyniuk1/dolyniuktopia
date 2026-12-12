@@ -1,6 +1,6 @@
 # Dolyniuktopia 👻🚓🌀🎄🧱🐭🕹️
 
-A modular **Three.js 3D educational game arcade** teaching **Math, Counting, Reading, Building, Coding, and Shapes & Physics Puzzles** across **54 minigames**, themed around **LEGOLAND Brick Isle, Mickey Mouse Clubhouse Island, Retro Arcade Land, Minecraft Town, Circuit & Code Isle, Physics & Shapes Workshop, Hanukkah Snow Globe Isle, Christmas Snow Globe Isle, Curious George, Numberblocks & Alphablocks, Halloween, Skeletons, Goosebumps, Police, and Republic City (Avatar / Korra)**.
+A modular **Three.js 3D educational game arcade** teaching **Math, Counting, Reading, Building, Coding, Action & Arcade, Rhythm Music, Racing, and Shapes & Physics Puzzles** across **67 minigames**, themed around **LEGOLAND Brick Isle, Mickey Mouse Clubhouse Island, Retro Arcade Land, Minecraft Town, Circuit & Code Isle, Physics & Shapes Workshop, Hanukkah Snow Globe Isle, Christmas Snow Globe Isle, Curious George, Numberblocks & Alphablocks, Halloween, Skeletons, Goosebumps, Police, and Republic City (Avatar / Korra)**.
 
 Includes **4 difficulty levels** (`Lv 1 Easy`, `Lv 2 Smart` [default], `Lv 3 Master`, `Lv 4 Genius`), **2-Player 3D Split-Screen** games (`WASD` + `Arrow Keys`), a **Procedural Web Audio Ambient Music Engine** with 14 theme-matched soundscapes (auto-following islands/games or user-selectable, with automatic voice ducking), and hands-free **Voice Commands** (`🎤 Voice`) powered by native `SpeechRecognition` in Chrome/Edge and local browser Voice AI (`moonshine-tiny` WebAssembly via [Transformers.js](https://huggingface.co/docs/transformers.js)) in **Firefox**!
 
@@ -21,7 +21,22 @@ Then open `http://localhost:8080` (or deep-link straight into any minigame, e.g.
 
 ---
 
-## Included Minigames (54)
+## Included Minigames (67)
+
+### Action, Racing, Rhythm & Arcade Signature Games (Every Island!)
+- **Neon Air Hockey** (`center-neon-hockey`) — Fast 3D Air Hockey (Solo vs Bot, Mouse/Touch, or 2P `WASD` vs `Arrow Keys`).
+- **Turbo Police Interceptor** (`police-highway-pursuit`) — 3-lane scrolling freeway car chase with traffic cones, Nitro boost pads, and getaway van takedowns.
+- **Skeleton Concert Hero** (`spooky-skeleton-rhythm`) — 4-lane graveyard xylophone musical rhythm game with dancing skeletons.
+- **Dreidel Stadium Brawl** (`hanukkah-dreidel-arena`) — Beyblade-style 3D spinning top physics arena combat inside a bowl stadium.
+- **Appa Sky-Bison Flight** (`avatar-bison-flight`) — 3D sky flight steering through golden Spirit Rings and firing four-element blasts.
+- **Santa's Sleigh Gift Drop** (`christmas-sleigh-drops`) — Fly over snowy village rooftops and drop parachuting presents into steaming chimneys.
+- **Jungle Vine Banana Dash** (`george-vine-runner`) — 3D treetop canopy boardwalk runner with barrel jumping and vine swinging.
+- **Arcade Toy Claw Catcher** (`blocks-claw-arcade`) — Motorized 3D gantry claw crane machine over a pit of Numberblocks and Alphablocks toys.
+- **LEGO Grand Prix** (`lego-grand-prix`) — Swap custom brick racer paint/wings and race AI opponents over trackside nitro boost pads.
+- **Clubhouse Roadster Soccer** (`mickey-roadster-soccer`) — Rocket-League style 3D bumper car soccer against patrolling Toodles Goalie Bot.
+- **Minecraft Emerald Dungeon** (`minecraft-dungeon-quest`) — Top-down torchlit cobblestone dungeon action battling hopping voxel Slimes and Creepers.
+- **Laser Prism Mirror Lab** (`circuit-laser-optics`) — Real-time raytraced 3D optical bench where mirrors & crystal splitters bounce lasers into LED cores.
+- **Neon 3D Pinball Wizard** (`arcade-pinball-wizard`) — Slanted 3D synthwave pinball table with active dual flippers and glowing pop-bumpers.
 
 ### LEGOLAND Brick Isle
 - **LEGO Brick World** (`lego-open-world`) — Minecraft-style studded LEGO open-world sandbox: roam, jump onto brick hills, cross the river bridge, mine & snap LEGO bricks (`B` build mode, `Mine Mode`, Red/Blue/Yellow/Green palette), and complete Master Builder math, word, & blueprint quests!

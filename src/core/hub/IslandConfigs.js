@@ -173,74 +173,87 @@ export const BRIDGE_DEFS = [
 ];
 
 export const ISLAND_GAME_ASSIGNMENTS = {
-  // Center Plaza (3)
+  // Center Plaza (4)
   'split-math-race': 'center',
   'split-count-collect': 'center',
   'sentence-builder-train': 'center',
-  // Spooky Isle (4)
+  'center-neon-hockey': 'center',
+  // Spooky Isle (5)
   'skeleton-count': 'spooky',
   'goosebumps-slime-words': 'spooky',
   'haunted-balance': 'spooky',
   'monster-equation-lab': 'spooky',
-  // Police Station Isle (1 — compact island demonstrating count-based sizing!)
+  'spooky-skeleton-rhythm': 'spooky',
+  // Police Station Isle (2)
   'police-phonics-patrol': 'police',
-  // Republic City (Avatar / Korra — 6 games)
+  'police-highway-pursuit': 'police',
+  // Republic City (Avatar / Korra — 7 games)
   'metalbender-vault': 'avatar',
   'meteor-letter-hunt': 'avatar',
   'compound-blends-forge': 'avatar',
   'element-rhyme-dojo': 'avatar',
   'cabbage-subtraction': 'avatar',
   'skip-count-bridge': 'avatar',
-  // Christmas & Gingerbread Isle (6)
+  'avatar-bison-flight': 'avatar',
+  // Christmas & Gingerbread Isle (7)
   'hot-cocoa-count-20': 'christmas',
   'snowman-hangman': 'christmas',
   'magic-e-phonics': 'christmas',
   'gingerbread-geometry': 'christmas',
   'christmas-color-lights': 'christmas',
   'gingerbread-patterns': 'christmas',
-  // Numberblocks & Alphablocks Isle (5)
+  'christmas-sleigh-drops': 'christmas',
+  // Numberblocks & Alphablocks Isle (6)
   'numberblocks-counting': 'blocks',
   'numberblocks-addition': 'blocks',
   'numberblocks-patterns': 'blocks',
   'alphablocks-spell': 'blocks',
   'alphablocks-reading': 'blocks',
-  // Curious George Banana Isle (4)
+  'blocks-claw-arcade': 'blocks',
+  // Curious George Banana Isle (5)
   'george-banana-share': 'george',
   'george-banana-shop': 'george',
   'george-clock-time': 'george',
   'george-jungle-puzzles': 'george',
+  'george-vine-runner': 'george',
   // Physics & Shapes Workshop Isle (4)
   'physics-draw-q': 'physics',
   'physics-slingshot-birds': 'physics',
   'physics-shape-balance': 'physics',
   'physics-marble-ramps': 'physics',
-  // Hanukkah Snow Globe Isle (2)
+  // Hanukkah Snow Globe Isle (3)
   'hanukkah-menorah-math': 'hanukkah',
   'hanukkah-dreidel-spin': 'hanukkah',
-  // Minecraft Town (4)
+  'hanukkah-dreidel-arena': 'hanukkah',
+  // Minecraft Town (5)
   'minecraft-voxel-builder': 'minecraft',
   'minecraft-block-puzzle': 'minecraft',
   'minecraft-redstone-lab': 'minecraft',
   'minecraft-world-builder': 'minecraft',
-  // Circuit & Code Isle (3)
+  'minecraft-dungeon-quest': 'minecraft',
+  // Circuit & Code Isle (4)
   'circuit-wire-builder': 'circuit',
   'circuit-code-bot': 'circuit',
   'circuit-tron-cycles': 'circuit',
-  // LEGOLAND Brick Isle (3)
+  'circuit-laser-optics': 'circuit',
+  // LEGOLAND Brick Isle (4)
   'lego-open-world': 'legoland',
   'lego-brick-math': 'legoland',
   'lego-word-builder': 'legoland',
-  // Mickey Mouse Clubhouse Island (3)
+  'lego-grand-prix': 'legoland',
+  // Mickey Mouse Clubhouse Island (4)
   'mickey-toodles-tools': 'mickey',
   'mickey-hotdog-math': 'mickey',
   'mickey-alphabet-clubhouse': 'mickey',
-  // Retro Arcade Land (6)
+  'mickey-roadster-soccer': 'mickey',
+  // Retro Arcade Land (7)
   'arcade-pac-math': 'arcade',
   'arcade-space-invaders': 'arcade',
   'arcade-breakout-math': 'arcade',
   'arcade-frogger-leap': 'arcade',
   'arcade-tetris-math': 'arcade',
-  'arcade-snake-math': 'arcade'
+  'arcade-snake-math': 'arcade',
+  'arcade-pinball-wizard': 'arcade'
 };
 
 export const ISLAND_EMOJIS = {
