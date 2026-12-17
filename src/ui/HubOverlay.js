@@ -1,5 +1,7 @@
 import { AMBIENT_TRACKS } from '../core/AmbientMusic.js';
 import { inferAtmosphereId } from '../core/Atmospheres.js';
+import { STUDIO_AI_VOICES } from '../core/VoiceProfiles.js';
+import { startMicVoiceRecorder, decodeAudioFileTo24k } from '../core/VoiceCloneStore.js';
 
 /**
  * Hub UI Overlay:
@@ -22,6 +24,9 @@ export class HubOverlay {
     this.activeTheme = 'all';
     this.dockVisible = false;
     this.drawerExpanded = false;
+    this._micRecorder = null;
+    this._cloneFeedback = '';
+    this._cloneFeedbackKind = '';
 
     this.root = document.createElement('div');
     this.root.className = 'hub-overlay';
@@ -124,9 +129,68 @@ export class HubOverlay {
         </div>
         <div class="settings-section row-switches">
           <button class="toggle-btn voice-toggle" type="button">🔊 Voice Prompts: ON</button>
+          <button class="toggle-btn char-voice-toggle" type="button">🎭 Character Voices: ON</button>
           <button class="toggle-btn sfx-toggle" type="button">🎵 Sound Effects: ON</button>
           <button class="toggle-btn music-toggle" type="button">🎶 Ambient Music: ON</button>
           <button class="toggle-btn curve-toggle" type="button">🌍 World Curve: ON</button>
+        </div>
+        <div class="settings-section voice-studio-section">
+          <div class="voice-studio-header">
+            <label class="settings-label">🗣️ Voice Studio & Narrator</label>
+            <button class="diff-btn voice-preview-btn" type="button">🔊 Test Voice</button>
+          </div>
+          <div class="difficulty-pills voice-engine-pills">
+            <button class="diff-btn voice-engine-btn" data-vengine="system" type="button">⚡ Smart System</button>
+            <button class="diff-btn voice-engine-btn" data-vengine="ai" type="button">✨ Studio AI (HD)</button>
+            <button class="diff-btn voice-engine-btn" data-vengine="clone" type="button">🎙️ My AI Voice</button>
+          </div>
+          <div class="voice-status-line"></div>
+          <div class="voice-clone-progress-wrap hidden">
+            <div class="voice-clone-progress-bar"></div>
+          </div>
+          <div class="voice-clone-panel hidden">
+            <div class="voice-script-tip">
+              <div class="voice-script-head">💬 Read aloud in a quiet spot (6–8 sec):</div>
+              <div class="voice-script-quote">“Hi buddy! Welcome to Dolyniuktopia! Let’s count stars, build cool machines, and read awesome words together!”</div>
+              <div class="voice-privacy-note">🔒 100% on-device AI (Kyutai Pocket TTS) — your voice stays privately on this device.</div>
+            </div>
+            <div class="voice-clone-actions">
+              <button class="diff-btn voice-record-btn" type="button">🎙️ Record My Voice (8s)</button>
+              <label class="diff-btn voice-upload-label">
+                📁 Upload Audio Clip
+                <input type="file" accept="audio/*" class="voice-upload-input" hidden />
+              </label>
+            </div>
+            <div class="voice-vu-wrap hidden">
+              <span class="voice-vu-time">0.0s / 8.0s</span>
+              <div class="voice-vu-track"><div class="voice-vu-fill"></div></div>
+            </div>
+            <div class="voice-sample-row hidden">
+              <span class="voice-sample-badge">✅ Saved voice</span>
+              <div class="voice-sample-btns">
+                <button class="diff-btn voice-play-sample-btn" type="button">▶️ Hear Recording</button>
+                <button class="diff-btn voice-clear-sample-btn" type="button">🗑️ Clear</button>
+              </div>
+            </div>
+            <div class="voice-clone-msg hidden"></div>
+          </div>
+          <div class="voice-ai-picker hidden">
+            <div class="difficulty-pills ai-voice-pills">
+              ${STUDIO_AI_VOICES.map(
+                (v) => `<button class="diff-btn ai-voice-btn" data-aivoice="${v.id}" type="button">${v.emoji} ${v.name}</button>`
+              ).join('')}
+            </div>
+          </div>
+          <div class="voice-system-picker">
+            <select class="voice-select" aria-label="System Narrator Voice">
+              <option value="auto">✨ Auto (Best Natural Voice)</option>
+            </select>
+          </div>
+          <div class="difficulty-pills voice-speed-pills">
+            <button class="diff-btn voice-speed-btn" data-vspeed="0.88" type="button">🐢 Gentle</button>
+            <button class="diff-btn voice-speed-btn" data-vspeed="1" type="button">✨ Normal Speed</button>
+            <button class="diff-btn voice-speed-btn" data-vspeed="1.12" type="button">🚀 Brisk</button>
+          </div>
         </div>
         <div class="settings-section">
           <label class="settings-label">Ambient Music Soundscape</label>
@@ -204,7 +268,10 @@ export class HubOverlay {
         this.progress.set('character', next);
       }
       this.audio.playHolidayChime();
-      this.audio.speak(next === 'minnie' ? 'Polka Mouse!' : 'Explorer Buddy!', { interrupt: true });
+      this.audio.speak(next === 'minnie' ? 'Polka Mouse!' : 'Explorer Buddy!', {
+        interrupt: true,
+        persona: next === 'minnie' ? 'minnie' : 'explorer'
+      });
       this._syncSettingsUI();
     });
 
@@ -231,10 +298,10 @@ export class HubOverlay {
 
     this.settingsModal.querySelector('.close-settings-btn').addEventListener('click', () => {
       this.audio.playClick();
-      this.settingsModal.classList.add('hidden');
+      this._closeSettingsModal();
     });
     this.settingsModal.addEventListener('click', (e) => {
-      if (e.target === this.settingsModal) this.settingsModal.classList.add('hidden');
+      if (e.target === this.settingsModal) this._closeSettingsModal();
     });
 
     this.root.querySelectorAll('.category-filters .filter-chip').forEach((btn) => {
@@ -327,8 +394,106 @@ export class HubOverlay {
       const next = !this.progress.get('voiceEnabled', true);
       this.progress.set('voiceEnabled', next);
       this._syncSettingsUI();
-      if (next) this.audio.speak('Voice prompts are now on!');
+      if (next) this.audio.speak('Voice prompts are now on!', { interrupt: true, persona: 'praise' });
     });
+
+    this.settingsModal.querySelector('.char-voice-toggle').addEventListener('click', () => {
+      const next = !this.audio.characterVoices;
+      this.audio.setCharacterVoices(next);
+      this.audio.playClick();
+      this._syncSettingsUI();
+      this.audio.speak(
+        next ? 'Character voices are on! Tap any friend to hear them!' : 'Using one calm narrator voice!',
+        { interrupt: true, persona: next ? 'praise' : 'narrator' }
+      );
+    });
+
+    this.settingsModal.querySelectorAll('.voice-engine-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.audio.playClick();
+        const mode = btn.dataset.vengine;
+        this.audio.setVoiceEngine(mode);
+        this._syncSettingsUI();
+        const st = this.audio.getVoiceStatus();
+        if (mode === 'system') {
+          this.audio.previewVoice('Smart system voice is ready!');
+        } else if (mode === 'ai' && st.aiState === 'ready') {
+          this.audio.previewVoice('Studio AI voice is ready! Let us play and learn!');
+        } else if (mode === 'clone' && st.cloneState === 'ready') {
+          this.audio.previewVoice('Hi buddy! Your AI voice is ready to play!');
+        }
+      });
+    });
+
+    const recordBtn = this.settingsModal.querySelector('.voice-record-btn');
+    if (recordBtn) {
+      recordBtn.addEventListener('click', () => this._toggleVoiceSampleRecording());
+    }
+
+    const uploadInput = this.settingsModal.querySelector('.voice-upload-input');
+    if (uploadInput) {
+      uploadInput.addEventListener('change', async () => {
+        const file = uploadInput.files?.[0];
+        uploadInput.value = '';
+        if (!file) return;
+        await this._handleVoiceFileUpload(file);
+      });
+    }
+
+    const playSampleBtn = this.settingsModal.querySelector('.voice-play-sample-btn');
+    if (playSampleBtn) {
+      playSampleBtn.addEventListener('click', () => {
+        this.audio.playSavedVoiceSample();
+      });
+    }
+
+    const clearSampleBtn = this.settingsModal.querySelector('.voice-clear-sample-btn');
+    if (clearSampleBtn) {
+      clearSampleBtn.addEventListener('click', async () => {
+        this._stopActiveVoiceRecorder(true);
+        this.audio.playClick();
+        await this.audio.clearSavedVoiceSample();
+        this._setCloneFeedback('Saved voice deleted from this device.', 'info');
+        this._syncVoiceStudioUI();
+      });
+    }
+
+    this.settingsModal.querySelectorAll('.ai-voice-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.audio.playClick();
+        this.audio.setAIVoiceId(btn.dataset.aivoice);
+        this._syncSettingsUI();
+        this.audio.previewVoice('Hi there! I am your Dolyniuktopia storyteller!');
+      });
+    });
+
+    const sysSelect = this.settingsModal.querySelector('.voice-select');
+    if (sysSelect) {
+      sysSelect.addEventListener('change', () => {
+        this.audio.playClick();
+        this.audio.setSystemVoiceName(sysSelect.value);
+        this._syncSettingsUI();
+        this.audio.previewVoice('Hi friend! Let us explore Dolyniuktopia together!');
+      });
+    }
+
+    this.settingsModal.querySelectorAll('.voice-speed-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.audio.playClick();
+        this.audio.setVoiceSpeed(Number(btn.dataset.vspeed));
+        this._syncSettingsUI();
+        this.audio.previewVoice('Ready to play and learn!');
+      });
+    });
+
+    this.settingsModal.querySelector('.voice-preview-btn').addEventListener('click', () => {
+      this.audio.playClick();
+      this.audio.previewVoice();
+    });
+
+    if (this.audio.subscribeVoiceStatus) {
+      this.audio.subscribeVoiceStatus(() => this._syncVoiceStudioUI());
+    }
 
     this.settingsModal.querySelector('.sfx-toggle').addEventListener('click', () => {
       const next = !this.progress.get('sfxEnabled', true);
@@ -402,6 +567,10 @@ export class HubOverlay {
     const curve = this.progress.get('worldCurveEnabled', true);
     const quality = this.progress.get('graphicsQuality', 'auto');
     this.settingsModal.querySelector('.voice-toggle').textContent = `🔊 Voice Prompts: ${voice ? 'ON' : 'OFF'}`;
+    const charVoiceToggle = this.settingsModal.querySelector('.char-voice-toggle');
+    if (charVoiceToggle) {
+      charVoiceToggle.textContent = `🎭 Character Voices: ${this.audio.characterVoices ? 'ON' : 'OFF'}`;
+    }
     this.settingsModal.querySelector('.sfx-toggle').textContent = `🎵 Sound Effects: ${sfx ? 'ON' : 'OFF'}`;
     this.settingsModal.querySelector('.music-toggle').textContent = `🎶 Ambient Music: ${music ? 'ON' : 'OFF'}`;
     this.settingsModal.querySelector('.curve-toggle').textContent = `🌍 World Curve: ${curve ? 'ON' : 'OFF'}`;
@@ -411,7 +580,249 @@ export class HubOverlay {
     this.settingsModal.querySelectorAll('.quality-btn').forEach((b) => {
       b.classList.toggle('active', b.dataset.quality === quality);
     });
+    this._syncVoiceStudioUI();
     this._syncMusicBtn();
+  }
+
+  _syncVoiceStudioUI() {
+    if (!this.settingsModal || !this.audio?.getVoiceStatus) return;
+    const st = this.audio.getVoiceStatus();
+    this.settingsModal.querySelectorAll('.voice-engine-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.vengine === st.engine);
+    });
+    this.settingsModal.querySelectorAll('.ai-voice-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.aivoice === st.aiVoiceId);
+    });
+    this.settingsModal.querySelectorAll('.voice-speed-btn').forEach((b) => {
+      b.classList.toggle('active', Math.abs(Number(b.dataset.vspeed) - st.voiceSpeed) < 0.05);
+    });
+
+    const aiPicker = this.settingsModal.querySelector('.voice-ai-picker');
+    const sysPicker = this.settingsModal.querySelector('.voice-system-picker');
+    const clonePanel = this.settingsModal.querySelector('.voice-clone-panel');
+    const speedPills = this.settingsModal.querySelector('.voice-speed-pills');
+    const progWrap = this.settingsModal.querySelector('.voice-clone-progress-wrap');
+    const progBar = this.settingsModal.querySelector('.voice-clone-progress-bar');
+
+    if (aiPicker) aiPicker.classList.toggle('hidden', st.engine !== 'ai');
+    if (sysPicker) sysPicker.classList.toggle('hidden', st.engine !== 'system');
+    if (clonePanel) clonePanel.classList.toggle('hidden', st.engine !== 'clone');
+    if (speedPills) speedPills.classList.toggle('hidden', st.engine === 'clone');
+
+    const showProg =
+      (st.engine === 'clone' && (st.cloneState === 'loading' || st.cloneState === 'encoding')) ||
+      (st.engine === 'ai' && st.aiState === 'loading');
+    if (progWrap && progBar) {
+      progWrap.classList.toggle('hidden', !showProg);
+      const pct = st.engine === 'clone' ? st.cloneProgress : st.aiProgress;
+      progBar.style.width = `${Math.max(4, Math.min(100, pct || 0))}%`;
+    }
+
+    const sampleRow = this.settingsModal.querySelector('.voice-sample-row');
+    const sampleBadge = this.settingsModal.querySelector('.voice-sample-badge');
+    if (sampleRow) sampleRow.classList.toggle('hidden', !st.hasCloneSample);
+    if (sampleBadge && st.hasCloneSample) {
+      const label = st.cloneSampleLabel ? ` • ${st.cloneSampleLabel}` : '';
+      sampleBadge.textContent = `✅ Saved voice (${st.cloneDurationSec}s${label})`;
+    }
+
+    const msgEl = this.settingsModal.querySelector('.voice-clone-msg');
+    if (msgEl) {
+      msgEl.classList.toggle('hidden', !this._cloneFeedback);
+      msgEl.textContent = this._cloneFeedback || '';
+      msgEl.className = `voice-clone-msg${this._cloneFeedback ? '' : ' hidden'}${this._cloneFeedbackKind ? ` ${this._cloneFeedbackKind}` : ''}`;
+    }
+
+    const statusLine = this.settingsModal.querySelector('.voice-status-line');
+    if (statusLine) {
+      if (st.engine === 'clone') {
+        if (st.cloneState === 'ready') {
+          statusLine.textContent = `🎙️ My AI Voice Ready! (${st.cloneDurationSec}s sample • cached locally for instant replays)`;
+          statusLine.className = 'voice-status-line ready';
+        } else if (st.cloneState === 'encoding') {
+          statusLine.textContent = '🧬 Learning your voice fingerprint (98%) — almost ready…';
+          statusLine.className = 'voice-status-line loading';
+        } else if (st.cloneState === 'loading') {
+          const stageLabel = (st.cloneStage || 'model').replace(/_/g, ' ');
+          statusLine.textContent = `⏳ Downloading local voice AI (${st.cloneProgress}% • ${stageLabel}) — cached once on device…`;
+          statusLine.className = 'voice-status-line loading';
+        } else if (st.cloneState === 'error') {
+          statusLine.textContent = `⚠️ My AI Voice unavailable (${st.cloneError || 'offline'}) — automatically using Smart System voice`;
+          statusLine.className = 'voice-status-line error';
+        } else if (!st.hasCloneSample) {
+          statusLine.textContent = '🎙️ Record 6–8 seconds of your voice (or upload a Voice Memo) to speak every game in your voice!';
+          statusLine.className = 'voice-status-line';
+        } else {
+          statusLine.textContent = `🎙️ Voice sample saved (${st.cloneDurationSec}s) — warming up local AI…`;
+          statusLine.className = 'voice-status-line loading';
+        }
+      } else if (st.engine === 'ai') {
+        if (st.aiState === 'ready') {
+          statusLine.textContent = `✨ Studio AI Active (${st.aiVoiceName} • ${(st.aiDevice || 'wasm').toUpperCase()})`;
+          statusLine.className = 'voice-status-line ready';
+        } else if (st.aiState === 'loading') {
+          statusLine.textContent = `⏳ Downloading Studio AI Voice (${st.aiProgress}%) — using Smart System meanwhile…`;
+          statusLine.className = 'voice-status-line loading';
+        } else if (st.aiState === 'error') {
+          statusLine.textContent = `⚠️ Studio AI offline (${st.aiError || 'network'}) — automatically using Smart System voice`;
+          statusLine.className = 'voice-status-line error';
+        } else {
+          statusLine.textContent = '✨ Tap Studio AI to download ~86MB neural voices once (cached locally)';
+          statusLine.className = 'voice-status-line';
+        }
+      } else {
+        const badge = st.activeSystemIsNeural ? '✨ Neural' : 'System';
+        statusLine.textContent = `⚡ Active Voice: ${st.activeSystemVoice} (${badge})`;
+        statusLine.className = 'voice-status-line';
+      }
+    }
+
+    const sysSelect = this.settingsModal.querySelector('.voice-select');
+    if (sysSelect && this.audio.getAvailableSystemVoices) {
+      const voices = this.audio.getAvailableSystemVoices(14);
+      const sig = voices.map((v) => v.name).join('|');
+      if (sysSelect.dataset.sig !== sig) {
+        sysSelect.dataset.sig = sig;
+        sysSelect.innerHTML = `<option value="auto">✨ Auto (Best Natural Voice)</option>` +
+          voices
+            .map((v) => {
+              const tag = v.neural ? '✨ ' : '';
+              const safe = v.name.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+              return `<option value="${safe}">${tag}${safe} (${v.lang})</option>`;
+            })
+            .join('');
+      }
+      sysSelect.value = st.systemVoiceName || 'auto';
+      if (sysSelect.value !== (st.systemVoiceName || 'auto')) {
+        sysSelect.value = 'auto';
+      }
+    }
+  }
+
+  _closeSettingsModal() {
+    this._stopActiveVoiceRecorder(true);
+    this.settingsModal.classList.add('hidden');
+  }
+
+  _setCloneFeedback(msg = '', kind = '') {
+    this._cloneFeedback = msg;
+    this._cloneFeedbackKind = kind;
+    this._syncVoiceStudioUI();
+  }
+
+  _stopActiveVoiceRecorder(cancelOnly = false) {
+    const rec = this._micRecorder;
+    this._micRecorder = null;
+    const recordBtn = this.settingsModal.querySelector('.voice-record-btn');
+    const vuWrap = this.settingsModal.querySelector('.voice-vu-wrap');
+    const vuFill = this.settingsModal.querySelector('.voice-vu-fill');
+    if (recordBtn) {
+      recordBtn.classList.remove('recording');
+      recordBtn.textContent = '🎙️ Record My Voice (8s)';
+    }
+    if (vuWrap) vuWrap.classList.add('hidden');
+    if (vuFill) vuFill.style.width = '0%';
+    if (this.audio.music) this.audio.music.setDucking(false);
+    if (!rec) return null;
+    if (cancelOnly) {
+      rec.cancel();
+      return null;
+    }
+    return rec.stop();
+  }
+
+  async _enrollCapturedSample(pcm, sampleRate, label) {
+    try {
+      this._setCloneFeedback('Saving your voice sample & preparing local AI…', 'info');
+      const { saved, ready } = await this.audio.enrollVoiceSample(pcm, {
+        inputSampleRate: sampleRate,
+        label
+      });
+      if (ready) {
+        this._setCloneFeedback(`🎉 Your AI Voice is ready (${saved.durationSec}s sample)! Playing a quick test…`, 'ready');
+        this.audio.previewVoice('Hi buddy! Welcome to Dolyniuktopia! Ready to play and learn?');
+      } else {
+        this._setCloneFeedback(`Saved ${saved.durationSec}s sample, but the local AI model could not finish loading yet.`, 'error');
+      }
+    } catch (err) {
+      this._setCloneFeedback(err?.message || 'Could not save that voice recording — try speaking clearly for 5–8 seconds.', 'error');
+    }
+  }
+
+  async _toggleVoiceSampleRecording() {
+    const recordBtn = this.settingsModal.querySelector('.voice-record-btn');
+    const vuWrap = this.settingsModal.querySelector('.voice-vu-wrap');
+    const vuFill = this.settingsModal.querySelector('.voice-vu-fill');
+    const vuTime = this.settingsModal.querySelector('.voice-vu-time');
+
+    if (this._micRecorder) {
+      const captured = this._stopActiveVoiceRecorder(false);
+      if (captured?.pcm?.length) {
+        await this._enrollCapturedSample(captured.pcm, captured.sampleRate, 'Mic Recording');
+      }
+      return;
+    }
+
+    this.audio.unlock();
+    this.audio.stopSpeech();
+    const prevMusic = this.audio.musicEnabled;
+    if (this.audio.music) this.audio.music.setDucking(true);
+    this._setCloneFeedback('Speak clearly and naturally — tap Stop anytime after 4s!', 'info');
+
+    try {
+      const maxSeconds = 8;
+      this._micRecorder = await startMicVoiceRecorder({
+        maxSeconds,
+        onLevel: (lvl) => {
+          if (vuFill) vuFill.style.width = `${Math.max(4, Math.min(100, Math.round(lvl * 100)))}%`;
+        },
+        onTick: (sec) => {
+          const clamped = Math.min(maxSeconds, sec).toFixed(1);
+          if (vuTime) vuTime.textContent = `${clamped}s / ${maxSeconds}.0s`;
+          if (recordBtn) recordBtn.textContent = `⏹️ Stop (${clamped}s / ${maxSeconds}s)`;
+        },
+        onAutoStop: async (captured) => {
+          this._micRecorder = null;
+          if (recordBtn) {
+            recordBtn.classList.remove('recording');
+            recordBtn.textContent = '🎙️ Record My Voice (8s)';
+          }
+          if (vuWrap) vuWrap.classList.add('hidden');
+          if (this.audio.music && prevMusic) this.audio.music.setDucking(false);
+          if (captured?.pcm?.length) {
+            await this._enrollCapturedSample(captured.pcm, captured.sampleRate, 'Mic Recording');
+          }
+        }
+      });
+
+      if (recordBtn) {
+        recordBtn.classList.add('recording');
+        recordBtn.textContent = `⏹️ Stop (0.0s / ${maxSeconds}s)`;
+      }
+      if (vuWrap) vuWrap.classList.remove('hidden');
+    } catch (err) {
+      if (this.audio.music && prevMusic) this.audio.music.setDucking(false);
+      this._setCloneFeedback(
+        err?.message || 'Microphone access blocked — allow mic permission or use Upload Audio Clip instead!',
+        'error'
+      );
+    }
+  }
+
+  async _handleVoiceFileUpload(file) {
+    this._stopActiveVoiceRecorder(true);
+    this.audio.unlock();
+    this._setCloneFeedback(`Decoding "${file.name}"…`, 'info');
+    try {
+      const { pcm, sampleRate } = await decodeAudioFileTo24k(file);
+      const shortName = file.name.length > 22 ? `${file.name.slice(0, 19)}…` : file.name;
+      await this._enrollCapturedSample(pcm, sampleRate, shortName);
+    } catch (err) {
+      this._setCloneFeedback(
+        err?.message || 'Could not decode that audio file — try a WAV, MP3, or M4A Voice Memo!',
+        'error'
+      );
+    }
   }
 
   _syncCharBtn() {

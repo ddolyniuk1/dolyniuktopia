@@ -112,6 +112,16 @@ export class MiniGame {
     const wxIntensity = wxType === 'none' ? 0 : (customEnv.weatherIntensity ?? 0.38);
     ctx.engine.setWeather(wxType, wxIntensity);
     ctx.audio.setAmbientTheme(atmoId);
+    const themePersonaMap = {
+      blocks: 'british',
+      police: 'officer',
+      spooky: 'spooky',
+      george: 'georgeGuide',
+      mickey: 'cheerful'
+    };
+    if (ctx.audio.setDefaultPersona) {
+      ctx.audio.setDefaultPersona(themePersonaMap[atmoId] || 'narrator');
+    }
 
     ctx.hud.showGameHUD(this.meta, this.totalRounds, this.getLevel());
     this._unsubKeyDown = ctx.engine.onKeyDown((code, ev) => {
@@ -197,7 +207,7 @@ export class MiniGame {
 
     const praise = spokenPraise || pickRandom(PRAISE_PHRASES);
     this.ctx.audio.playSuccess();
-    this.ctx.audio.speak(praise, { interrupt: true });
+    this.ctx.audio.speak(praise, { interrupt: true, persona: 'praise' });
     this.ctx.hud.flashBanner(bannerText || `⭐ ${praise}`, 'success');
 
     if (burstType === 'slime') {
@@ -229,7 +239,7 @@ export class MiniGame {
     if (this.locked || this._disposed) return;
     this.mistakesThisRound += 1;
     this.ctx.audio.playWrong();
-    this.ctx.audio.speak(hint, { interrupt: true });
+    this.ctx.audio.speak(hint, { interrupt: true, persona: 'hint' });
     this.ctx.hud.flashBanner(bannerText || `💡 ${hint}`, 'hint');
 
     if (mesh) {
@@ -263,7 +273,10 @@ export class MiniGame {
     const stickerText = newlyUnlockedSticker && this.meta.sticker
       ? ` You unlocked the ${this.meta.sticker.name} sticker!`
       : '';
-    this.ctx.audio.speak(`Hooray! You finished ${this.meta.title}!${stickerText}`, { interrupt: true });
+    this.ctx.audio.speak(`Hooray! You finished ${this.meta.title}!${stickerText}`, {
+      interrupt: true,
+      persona: 'praise'
+    });
 
     this.ctx.hud.showVictoryModal({
       gameMeta: this.meta,
@@ -317,6 +330,9 @@ export class MiniGame {
     }
     this.ctx.engine.clearSplitScreen();
     this.ctx.engine.setWeather('none', 0);
+    if (this.ctx.audio.setDefaultPersona) {
+      this.ctx.audio.setDefaultPersona('narrator');
+    }
     this.ctx.hud.hideSplitScreenOverlay();
     this.ctx.scene.remove(this.group);
     disposeObject3D(this.group);

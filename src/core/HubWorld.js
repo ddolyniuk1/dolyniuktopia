@@ -1445,8 +1445,11 @@ export class HubWorld {
     npc.hopVel = 6.2;
     npc.waitTimer = 2.6;
     npc.facing = Math.atan2(this.playerPos.x - npc.x, this.playerPos.z - npc.z);
-    this.audio.playHolidayChime();
-    this.audio.speak(npc.greeting, { interrupt: true });
+    if (npc.voicePersona === 'officer') this.audio.playSirenChirp();
+    else if (npc.voicePersona === 'robot' || npc.voicePersona === 'arcade') this.audio.playLaserPew();
+    else if (npc.voicePersona === 'spooky' || npc.voicePersona === 'ghost') this.audio.playSlimePop();
+    else this.audio.playHolidayChime();
+    this.audio.speak(npc.greeting, { interrupt: true, persona: npc.voicePersona || 'narrator' });
     if (this.onNpcGreet) {
       this.onNpcGreet({ name: npc.name, emoji: npc.emoji, greeting: npc.greeting });
     }
