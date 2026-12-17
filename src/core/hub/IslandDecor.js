@@ -2,6 +2,78 @@ import * as THREE from 'three';
 import { MeshFactory } from '../MeshFactory.js';
 import { WORLD_CURVE_UNIFORMS, WORLD_CURVE_GLSL_DECL } from '../WorldCurve.js';
 
+let _rimPostGeo = null;
+let _rimOrbGeo = null;
+
+function addPerimeterLanterns(hub, island, g) {
+  const r = island.radius;
+  const bridgeAngles = [];
+  for (const br of hub._bridges || []) {
+    if (br.a === island.id || br.b === island.id) {
+      bridgeAngles.push(Math.atan2(br.midZ - island.z, br.midX - island.x));
+    }
+  }
+
+  const count = Math.max(10, Math.min(16, Math.round(r * 1.15)));
+  const spots = [];
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2 + 0.19;
+    let blocked = false;
+    for (const ba of bridgeAngles) {
+      const diff = Math.abs(Math.atan2(Math.sin(a - ba), Math.cos(a - ba)));
+      if (diff < 0.28) {
+        blocked = true;
+        break;
+      }
+    }
+    if (!blocked) spots.push(a);
+  }
+  if (!spots.length) return;
+
+  if (!_rimPostGeo) {
+    _rimPostGeo = new THREE.CylinderGeometry(0.11, 0.16, 0.42, 8);
+    _rimOrbGeo = new THREE.OctahedronGeometry(0.18, 1);
+  }
+
+  const postMat = new THREE.MeshStandardMaterial({
+    color: island.rimColor,
+    roughness: 0.42,
+    metalness: 0.35
+  });
+  const orbMat = new THREE.MeshStandardMaterial({
+    color: island.accent,
+    emissive: island.accent,
+    emissiveIntensity: 0.85,
+    roughness: 0.2,
+    metalness: 0.2
+  });
+
+  const posts = new THREE.InstancedMesh(_rimPostGeo, postMat, spots.length);
+  const orbs = new THREE.InstancedMesh(_rimOrbGeo, orbMat, spots.length);
+  const dummy = new THREE.Object3D();
+  const ringR = r * 0.915;
+
+  spots.forEach((a, idx) => {
+    const x = Math.cos(a) * ringR;
+    const z = Math.sin(a) * ringR;
+    dummy.position.set(x, 0.28, z);
+    dummy.rotation.set(0, -a, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    posts.setMatrixAt(idx, dummy.matrix);
+
+    dummy.position.set(x, 0.62, z);
+    dummy.scale.set(1, 1.12, 1);
+    dummy.updateMatrix();
+    orbs.setMatrixAt(idx, dummy.matrix);
+  });
+  posts.instanceMatrix.needsUpdate = true;
+  orbs.instanceMatrix.needsUpdate = true;
+  posts.raycast = () => {};
+  orbs.raycast = () => {};
+  g.add(posts, orbs);
+}
+
 export function addIslandDecor(hub, island) {
     const decorGroup = new THREE.Group();
     island.group.add(decorGroup);
@@ -377,6 +449,9 @@ export function addIslandDecor(hub, island) {
     });
     island.group.add(sign);
     island.sign = sign;
+
+    // Lightweight 2-draw-call instanced rim lanterns/gems along each island's coastline (skipping bridges!)
+    addPerimeterLanterns(hub, island, g);
 }
 
 /**

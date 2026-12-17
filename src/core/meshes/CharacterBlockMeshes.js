@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getSoftShadowTexture } from '../SurfaceTextures.js';
 
 export const CharacterBlockMeshes = {
   createExplorerCharacter({ scale = 1 } = {}) {
@@ -6,82 +7,173 @@ export const CharacterBlockMeshes = {
     const rig = new THREE.Group();
     group.add(rig);
 
-    const jacketMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.4 });
-    const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.65 });
-    const skinMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.55 });
+    const jacketMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.36, metalness: 0.12 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.32, metalness: 0.18 });
+    const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.58 });
+    const bootMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.38, metalness: 0.18 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.5 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.65 });
     const goldMat = new THREE.MeshStandardMaterial({
       color: 0xfbbf24,
       emissive: 0xd97706,
-      emissiveIntensity: 0.25,
-      metalness: 0.5
+      emissiveIntensity: 0.28,
+      metalness: 0.65,
+      roughness: 0.22
     });
-    const capeMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.55 });
+    const capeMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.45 });
+    const packMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.42 });
     const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+    const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const cheekMat = new THREE.MeshBasicMaterial({ color: 0xfb7185 });
 
-    // Legs
-    const leftLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.11, 0.56, 10), pantsMat);
-    leftLeg.position.set(-0.17, 0.28, 0);
-    leftLeg.castShadow = true;
-    rig.add(leftLeg);
+    // Articulated legs with cute rounded explorer boots
+    const makeLeg = (sx) => {
+      const legGroup = new THREE.Group();
+      legGroup.position.set(sx, 0.56, 0);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.105, 0.44, 12), pantsMat);
+      leg.position.y = -0.22;
+      leg.castShadow = true;
+      legGroup.add(leg);
 
-    const rightLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.11, 0.56, 10), pantsMat);
-    rightLeg.position.set(0.17, 0.28, 0);
-    rightLeg.castShadow = true;
-    rig.add(rightLeg);
+      const boot = new THREE.Mesh(new THREE.SphereGeometry(0.145, 12, 10), bootMat);
+      boot.scale.set(0.95, 0.68, 1.32);
+      boot.position.set(0, -0.45, 0.05);
+      boot.castShadow = true;
+      legGroup.add(boot);
 
-    // Torso
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.68, 0.38), jacketMat);
-    torso.position.y = 0.88;
+      const sole = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.14, 0.04, 10), trimMat);
+      sole.position.set(0, -0.52, 0.04);
+      legGroup.add(sole);
+      return legGroup;
+    };
+    const leftLeg = makeLeg(-0.17);
+    const rightLeg = makeLeg(0.17);
+    rig.add(leftLeg, rightLeg);
+
+    // Sculpted hero jacket torso + collar + utility belt + shiny gold badge
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.66, 14), jacketMat);
+    torso.scale.set(1.12, 1, 0.78);
+    torso.position.y = 0.89;
     torso.castShadow = true;
     rig.add(torso);
 
-    // Police/Avatar star crest on front
-    const badge = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), goldMat);
-    badge.position.set(0, 0.94, 0.21);
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.055, 8, 18), trimMat);
+    collar.rotation.x = Math.PI / 2;
+    collar.position.y = 1.21;
+    rig.add(collar);
+
+    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.325, 0.33, 0.11, 16), pantsMat);
+    belt.scale.set(1.12, 1, 0.79);
+    belt.position.y = 0.62;
+    rig.add(belt);
+
+    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.08), goldMat);
+    buckle.position.set(0, 0.62, 0.25);
+    rig.add(buckle);
+
+    // Police / Avatar gold star crest on chest
+    const badge = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), goldMat);
+    badge.position.set(0, 0.96, 0.24);
     rig.add(badge);
 
-    // Mini Airbender glider cape on back
-    const cape = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.64, 0.08), capeMat);
-    cape.position.set(0, 0.84, -0.23);
-    cape.rotation.x = 0.18;
+    // Sculpted Airbender glider backpack + fluttering orange cape on back
+    const pack = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.44, 0.18), packMat);
+    pack.position.set(0, 0.93, -0.25);
+    pack.castShadow = true;
+    rig.add(pack);
+
+    const cape = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.56, 6), capeMat);
+    cape.scale.set(1.05, 1, 0.28);
+    cape.position.set(0, 0.74, -0.3);
+    cape.rotation.x = 0.22;
     rig.add(cape);
 
-    // Arms
-    const leftArm = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.52, 10), jacketMat);
-    leftArm.position.set(-0.42, 0.88, 0);
-    leftArm.rotation.z = 0.22;
-    leftArm.castShadow = true;
-    rig.add(leftArm);
+    // Articulated arms with sleeves + cute hands
+    const makeArm = (sx) => {
+      const armGroup = new THREE.Group();
+      armGroup.position.set(sx * 0.39, 1.12, 0);
+      const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), trimMat);
+      armGroup.add(shoulder);
 
-    const rightArm = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.52, 10), jacketMat);
-    rightArm.position.set(0.42, 0.88, 0);
-    rightArm.rotation.z = -0.22;
-    rightArm.castShadow = true;
-    rig.add(rightArm);
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.075, 0.44, 10), jacketMat);
+      arm.position.set(sx * 0.05, -0.22, 0);
+      arm.rotation.z = sx * -0.18;
+      arm.castShadow = true;
+      armGroup.add(arm);
 
-    // Head + Police/Explorer cap
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.35, 16, 16), skinMat);
-    head.position.y = 1.54;
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 10), skinMat);
+      hand.position.set(sx * 0.1, -0.44, 0.02);
+      hand.castShadow = true;
+      armGroup.add(hand);
+      return armGroup;
+    };
+    const leftArm = makeArm(-1);
+    const rightArm = makeArm(1);
+    rig.add(leftArm, rightArm);
+
+    // Expressive cartoon head + hair tufts + glossy eyes with catchlights + rosy cheeks + smile!
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 18, 16), skinMat);
+    head.position.y = 1.56;
     head.castShadow = true;
     rig.add(head);
 
-    for (const ex of [-0.12, 0.12]) {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), eyeMat);
-      eye.position.set(ex, 1.56, 0.31);
+    // Cute peeking hair rim at back & sides under cap
+    const hair = new THREE.Mesh(
+      new THREE.SphereGeometry(0.365, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.58),
+      hairMat
+    );
+    hair.position.set(0, 1.58, -0.04);
+    rig.add(hair);
+
+    for (const ex of [-0.125, 0.125]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.062, 10, 10), eyeMat);
+      eye.scale.set(0.92, 1.15, 0.72);
+      eye.position.set(ex, 1.58, 0.315);
       rig.add(eye);
+
+      const catchlight = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), whiteMat);
+      catchlight.position.set(ex + 0.02, 1.605, 0.355);
+      rig.add(catchlight);
+
+      const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 8), cheekMat);
+      cheek.scale.set(1.15, 0.7, 0.4);
+      cheek.position.set(ex * 1.65, 1.49, 0.295);
+      rig.add(cheek);
     }
 
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.39, 0.22, 16), jacketMat);
-    cap.position.y = 1.82;
-    rig.add(cap);
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.28), goldMat);
-    visor.position.set(0, 1.74, 0.26);
+    // Cheerful curved smile
+    const smile = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.018, 6, 12, Math.PI), eyeMat);
+    smile.position.set(0, 1.47, 0.33);
+    smile.rotation.z = Math.PI;
+    rig.add(smile);
+
+    // Sculpted explorer cap with gold front crest & curved visor
+    const capCrown = new THREE.Mesh(new THREE.SphereGeometry(0.385, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.52), jacketMat);
+    capCrown.position.y = 1.67;
+    capCrown.castShadow = true;
+    rig.add(capCrown);
+
+    const capBand = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.395, 0.08, 18), trimMat);
+    capBand.position.y = 1.71;
+    rig.add(capBand);
+
+    const visor = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.33, 0.05, 16, 1, false, -Math.PI * 0.42, Math.PI * 0.84), goldMat);
+    visor.position.set(0, 1.7, 0.16);
+    visor.rotation.x = 0.08;
     rig.add(visor);
 
-    // Soft ground shadow ring (stays on floor when jumping)
+    const capEmblem = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), goldMat);
+    capEmblem.position.set(0, 1.84, 0.35);
+    rig.add(capEmblem);
+
+    // Soft feathered radial ground contact shadow (stays on floor when jumping)
     const shadow = new THREE.Mesh(
-      new THREE.CircleGeometry(0.45, 20),
-      new THREE.MeshBasicMaterial({ color: 0x020617, transparent: true, opacity: 0.42 })
+      new THREE.PlaneGeometry(1.18, 1.18),
+      new THREE.MeshBasicMaterial({
+        map: getSoftShadowTexture(),
+        transparent: true,
+        depthWrite: false
+      })
     );
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.y = 0.05;
@@ -281,10 +373,14 @@ export const CharacterBlockMeshes = {
     }
     rig.add(bowGroup);
 
-    // Soft ground shadow ring
+    // Soft feathered radial ground contact shadow
     const shadow = new THREE.Mesh(
-      new THREE.CircleGeometry(0.48, 20),
-      new THREE.MeshBasicMaterial({ color: 0x020617, transparent: true, opacity: 0.42 })
+      new THREE.PlaneGeometry(1.24, 1.24),
+      new THREE.MeshBasicMaterial({
+        map: getSoftShadowTexture(),
+        transparent: true,
+        depthWrite: false
+      })
     );
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.y = 0.05;

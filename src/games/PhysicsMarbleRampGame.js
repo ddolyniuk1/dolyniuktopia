@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { MiniGame } from '../core/MiniGame.js';
 import { PhysicsWorld, projectPointerToZ0 } from '../core/Physics2D.js';
+import { getWorkshopBoardTexture } from '../core/SurfaceTextures.js';
 
 /**
  * Interactive 3D Marble-Run Shape Contraption Puzzle!
@@ -57,17 +58,22 @@ export class PhysicsMarbleRampGame extends MiniGame {
     this.goalZone = null;
     this.spawnPos = { x: -6, y: 7.4 };
     this.chimeIndex = 0;
+    this.runElapsed = 0;
 
-    // Tactile blueprint pegboard backdrop
+    // Tactile architectural blueprint pegboard backdrop
     const board = new THREE.Mesh(
       new THREE.BoxGeometry(18.6, 9.6, 0.35),
-      new THREE.MeshStandardMaterial({ color: 0x0f2a3d, roughness: 0.85 })
+      new THREE.MeshStandardMaterial({
+        map: getWorkshopBoardTexture(),
+        roughness: 0.72,
+        metalness: 0.08
+      })
     );
     board.position.set(0, 4.4, -0.85);
     board.receiveShadow = true;
     this.group.add(board);
 
-    const borderMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.5 });
+    const borderMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.36, metalness: 0.32 });
     for (const [w, h, x, y] of [
       [19.0, 0.38, 0, -0.3],
       [19.0, 0.38, 0, 9.15],
@@ -92,25 +98,58 @@ export class PhysicsMarbleRampGame extends MiniGame {
     window.addEventListener('pointercancel', this._onPointerUp);
 
     this.world.onCollision = (a, b, speed) => {
-      if (!this.running || speed < 1.2) return;
+      if (!this.running) return;
       const other = a === this.marble ? b : b === this.marble ? a : null;
       if (!other) return;
       const kind = other.userData?.kind;
       if (kind === 'bounce') {
-        this.ctx.audio.playBoing();
-        // Give extra upward/normal spring pop so trampolines feel super lively!
-        const nx = -Math.sin(other.angle);
-        const ny = Math.cos(other.angle);
-        this.marble.vx += nx * 5.2;
-        this.marble.vy = Math.max(this.marble.vy, 0) + ny * 6.5;
-        this.ctx.fx.burstStars(new THREE.Vector3(this.marble.x, this.marble.y, 0.4), 8);
-      } else if (kind === 'chime') {
+        this._tryTrampolineBounce(other);
+      } else if (kind === 'chime' && speed >= 1.0) {
         this.ctx.audio.playXylophone(this.chimeIndex++);
         this.ctx.fx.burstStars(new THREE.Vector3(other.x, other.y, 0.4), 6);
       } else if (speed > 2.2) {
         this.ctx.audio.playWoodHit(Math.min(1, speed / 12));
       }
     };
+  }
+
+  _tryTrampolineBounce(padBody) {
+    if (!this.running || !this.marble || !padBody) return false;
+    const lastTime = padBody.userData?.lastBounceTime ?? -10;
+    if (this.runElapsed - lastTime < 0.14) return false;
+
+    const m = this.marble;
+    const tx = Math.cos(padBody.angle);
+    const ty = Math.sin(padBody.angle);
+    const nx = -ty;
+    const ny = tx;
+
+    const dx = m.x - padBody.x;
+    const dy = m.y - padBody.y;
+    const localX = dx * tx + dy * ty;
+    const localY = dx * nx + dy * ny;
+
+    // Only fire the spring bounce when touching the yellow top pad face (not the pink underside)
+    if (localY < 0.12 || localY > 0.78 || Math.abs(localX) > 1.48) return false;
+
+    const vAlongN = m.vx * nx + m.vy * ny;
+    // Skip if already launching briskly away from the pad
+    if (vAlongN > 2.5) return false;
+
+    const vIn = Math.max(0, -vAlongN);
+    const vTan = m.vx * tx + m.vy * ty;
+
+    // Preserve incoming bounce energy AND guarantee a lively spring jump over walls!
+    const vOut = Math.min(13.6, Math.max(10.0, vIn * 0.72 + 5.8));
+    const vTanOut = vTan * 0.9;
+
+    m.vx = vTanOut * tx + vOut * nx;
+    m.vy = vTanOut * ty + vOut * ny;
+    padBody.userData.lastBounceTime = this.runElapsed;
+
+    this.ctx.audio.playBoing();
+    this.ctx.fx.burstStars(new THREE.Vector3(m.x, m.y, 0.4), 8);
+    return true;
   }
 
   onExit() {
@@ -187,10 +226,16 @@ export class PhysicsMarbleRampGame extends MiniGame {
       });
       const plank = new THREE.Mesh(
         new THREE.BoxGeometry(4.2, 0.38, 0.9),
-        new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.35, metalness: 0.15 })
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.24, metalness: 0.25 })
       );
       plank.castShadow = true;
       group.add(plank);
+      const railTrim = new THREE.Mesh(
+        new THREE.BoxGeometry(4.1, 0.07, 0.96),
+        new THREE.MeshStandardMaterial({ color: 0xbae6fd, emissive: 0x38bdf8, emissiveIntensity: 0.3, roughness: 0.2, metalness: 0.35 })
+      );
+      railTrim.position.y = 0.17;
+      group.add(railTrim);
       pickRadius = 2.2;
     } else if (kind === 'bounce') {
       body = this.world.addBox(x, y, 2.5, 0.42, {
@@ -202,15 +247,15 @@ export class PhysicsMarbleRampGame extends MiniGame {
       });
       const base = new THREE.Mesh(
         new THREE.BoxGeometry(2.5, 0.42, 0.92),
-        new THREE.MeshStandardMaterial({ color: 0xec4899, emissive: 0xdb2777, emissiveIntensity: 0.35, roughness: 0.25 })
+        new THREE.MeshStandardMaterial({ color: 0xec4899, emissive: 0xdb2777, emissiveIntensity: 0.4, roughness: 0.22, metalness: 0.2 })
       );
       base.castShadow = true;
       group.add(base);
       const top = new THREE.Mesh(
-        new THREE.BoxGeometry(2.3, 0.12, 0.96),
-        new THREE.MeshBasicMaterial({ color: 0xfef08a })
+        new THREE.BoxGeometry(2.36, 0.14, 0.98),
+        new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.55, roughness: 0.2 })
       );
-      top.position.y = 0.22;
+      top.position.y = 0.23;
       group.add(top);
       pickRadius = 1.5;
     } else {
@@ -300,25 +345,25 @@ export class PhysicsMarbleRampGame extends MiniGame {
       // 1: Friendly Zig-Zag with gray catch ramp extending cleanly past the dispenser funnel!
       {
         spawn: { x: -5.8, y: 7.5 },
-        goal: { x: -4.8, y: 1.6 },
-        prompt: '🎢 Place both blue ramps to zig-zag the marble around the middle wall!',
+        goal: { x: -4.8, y: 1.2 },
+        prompt: '🎢 Place both blue ramps to zig-zag the marble into the star bucket!',
         build: () => {
-          this._addFixedWall(-3.4, 5.3, 6.8, 0.4, 0x64748b, -0.27);
-          this._addChimePeg(3.2, 5.2);
-          this._addMovablePiece('ramp', 3.4, 6.0, 0.34);
-          this._addMovablePiece('ramp', 0.4, 2.7, 0.28);
+          this._addFixedWall(-3.4, 5.8, 6.8, 0.4, 0x64748b, -0.25);
+          this._addChimePeg(4.6, 4.9);
+          this._addMovablePiece('ramp', 4.0, 6.4, 0.32);
+          this._addMovablePiece('ramp', 0.4, 2.7, 0.26);
         }
       },
-      // 2: Bouncy Trampoline Jump — upper gray ramp extends 1.16u past dispenser funnel!
+      // 2: Bouncy Trampoline Jump — forgiving bounce right over the wall into the star bucket!
       {
         spawn: { x: -6.0, y: 7.5 },
-        goal: { x: 5.4, y: 1.8 },
+        goal: { x: 4.8, y: 1.8 },
         prompt: '🤸 Place the pink trampoline to bounce the marble over the wall!',
         build: () => {
-          this._addFixedWall(0.5, 1.9, 0.52, 3.0, 0x64748b);
-          this._addFixedWall(-4.8, 5.3, 5.0, 0.38, 0x64748b, -0.34);
-          this._addMovablePiece('bounce', -2.4, 2.1, -0.22);
-          this._addMovablePiece('ramp', 4.2, 5.5, -0.26);
+          this._addFixedWall(0.6, 1.8, 0.52, 2.8, 0x64748b);
+          this._addFixedWall(-5.3, 5.3, 4.4, 0.38, 0x64748b, -0.32);
+          this._addMovablePiece('bounce', -5.6, 2.0, -0.22);
+          this._addMovablePiece('ramp', 7.0, 5.4, 0.92);
         }
       },
       // 3: Musical Pinball Chimes!
@@ -327,26 +372,26 @@ export class PhysicsMarbleRampGame extends MiniGame {
         goal: { x: 5.4, y: 1.6 },
         prompt: '🎵 Place the ramp and bouncy pad to roll past the musical chimes!',
         build: () => {
-          this._addChimePeg(-2.0, 5.4);
-          this._addChimePeg(2.0, 5.4);
-          this._addChimePeg(0, 3.7);
-          this._addMovablePiece('ramp', -3.6, 6.2, -0.32);
-          this._addMovablePiece('bounce', -1.4, 2.0, -0.22);
-          this._addMovablePiece('ramp', 4.2, 4.8, -0.28);
+          this._addChimePeg(-2.1, 5.3);
+          this._addChimePeg(2.1, 5.3);
+          this._addChimePeg(-0.35, 3.7);
+          this._addMovablePiece('ramp', -5.2, 6.4, -0.32);
+          this._addMovablePiece('bounce', -1.6, 1.9, -0.22);
+          this._addMovablePiece('ramp', 5.4, 5.3, -0.26);
         }
       },
       // 4: Fun Grand Contraption — starter ramp centered cleanly under dispenser!
       {
         spawn: { x: -6.2, y: 7.6 },
-        goal: { x: 5.8, y: 3.4 },
+        goal: { x: 5.8, y: 2.9 },
         prompt: '🏆 Build a fun marble run with ramps and bouncy pads!',
         build: () => {
-          this._addFixedWall(-1.5, 1.9, 0.5, 3.0, 0x64748b);
+          this._addFixedWall(-1.5, 1.8, 0.5, 2.8, 0x64748b);
           this._addChimePeg(1.0, 5.8);
           this._addMovablePiece('ramp', -5.2, 5.0, -0.34);
-          this._addMovablePiece('bounce', -3.0, 2.0, -0.24);
-          this._addMovablePiece('bounce', 1.5, 1.9, -0.24);
-          this._addMovablePiece('ramp', 4.8, 5.6, -0.24);
+          this._addMovablePiece('bounce', -4.0, 2.0, -0.14);
+          this._addMovablePiece('bounce', 1.6, 1.9, -0.14);
+          this._addMovablePiece('ramp', 7.2, 6.0, 0.85);
         }
       }
     ];
@@ -405,14 +450,20 @@ export class PhysicsMarbleRampGame extends MiniGame {
     if (this.running || this.locked) return;
     this.ctx.audio.playLaunchWhoosh();
     this.running = true;
+    this.runElapsed = 0;
+    for (const p of this.pieces) {
+      if (p.body?.userData) p.body.userData.lastBounceTime = -10;
+    }
     this.previewMarble.visible = false;
     if (this.dropPreviewGroup) this.dropPreviewGroup.visible = false;
     this.draggingPiece = null;
 
     const body = this.world.addCircle(this.spawnPos.x, this.spawnPos.y, 0.45, {
       density: 1.4,
-      restitution: 0.48,
+      restitution: 0.45,
       friction: 0.12,
+      linearDamping: 0.0045,
+      angularDamping: 0.012,
       userData: { kind: 'marble' }
     });
     const mesh = new THREE.Mesh(
@@ -529,8 +580,16 @@ export class PhysicsMarbleRampGame extends MiniGame {
 
     if (!this.running || !this.marble) return;
 
+    this.runElapsed += Math.min(dt, 0.04);
     this.world.step(dt);
     if (this.locked) return;
+
+    // Also catch shallow rolling contact onto a trampoline's yellow bounce strip
+    for (const p of this.pieces) {
+      if (p.kind === 'bounce') {
+        this._tryTrampolineBounce(p.body);
+      }
+    }
 
     const m = this.marble;
     // Check star bucket capture!

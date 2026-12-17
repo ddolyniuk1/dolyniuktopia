@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ISLAND_ATMOSPHERES, WeatherEmitter } from './Atmospheres.js';
+import { getStarSpriteTexture } from './SurfaceTextures.js';
 import {
   WORLD_CURVE_UNIFORMS,
   computeWorldCurveDrop,
@@ -34,12 +35,18 @@ function makeEnvState(src = DEFAULT_ENV) {
   };
 }
 
-function detectMobileDevice() {
-  if (typeof window === 'undefined') return false;
-  const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-  const narrow = Math.min(window.innerWidth || 1024, window.innerHeight || 768) <= 640;
-  const uaMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
-  return Boolean(coarse || uaMobile || narrow);
+function detectDeviceProfile() {
+  if (typeof window === 'undefined') return { isMobile: false, isTablet: false, isPhone: false, isTouch: false };
+  const coarse = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  const minSide = Math.min(window.innerWidth || 1024, window.innerHeight || 768);
+  const ua = navigator.userAgent || '';
+  const uaPhone = /iPhone|iPod|Android.*Mobile/i.test(ua);
+  const uaTablet = /iPad|Tablet|PlayBook|Silk|(Android(?!.*Mobile))/i.test(ua) ||
+    (/Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1);
+  const isTouch = Boolean('ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0 || coarse || uaPhone || uaTablet);
+  const isTablet = Boolean(uaTablet || (!uaPhone && isTouch && minSide >= 640));
+  const isPhone = Boolean(uaPhone || (isTouch && !isTablet && minSide < 640) || minSide <= 540);
+  return { isMobile: isPhone || isTablet, isTablet, isPhone, isTouch };
 }
 
 /**
@@ -54,10 +61,11 @@ export class Engine {
   constructor(container, { progress = null } = {}) {
     this.container = container;
     this.progress = progress;
-    this.isMobile = detectMobileDevice();
-    this.isTouchDevice =
-      typeof window !== 'undefined' &&
-      ('ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0 || this.isMobile);
+    const device = detectDeviceProfile();
+    this.isMobile = device.isMobile;
+    this.isTablet = device.isTablet;
+    this.isPhone = device.isPhone;
+    this.isTouchDevice = device.isTouch;
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(DEFAULT_ENV.skyTop);
@@ -82,6 +90,7 @@ export class Engine {
     this._qualityListeners = new Set();
 
     const tier = this.getEffectiveQualityTier();
+    const useSoftShadows = tier === 'high' || (tier === 'balanced' && this.isTablet);
     this.renderer = new THREE.WebGLRenderer({
       antialias: tier !== 'lite',
       powerPreference: 'high-performance',
@@ -89,7 +98,7 @@ export class Engine {
     });
     this.renderer.setSize(width, height);
     this.renderer.shadowMap.enabled = tier !== 'lite';
-    this.renderer.shadowMap.type = tier === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    this.renderer.shadowMap.type = useSoftShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = DEFAULT_ENV.exposure;
     this.renderer.domElement.style.touchAction = 'none';
@@ -159,7 +168,16 @@ export class Engine {
 
   getParticleScale() {
     const tier = this.getEffectiveQualityTier();
-    return tier === 'high' ? 1.0 : tier === 'balanced' ? 0.58 : 0.32;
+    if (tier === 'high') return 1.0;
+    if (tier === 'balanced') return this.isTablet ? 0.78 : 0.56;
+    return 0.32;
+  }
+
+  getShaderQualityLevel() {
+    const tier = this.getEffectiveQualityTier();
+    if (tier === 'high') return 1.0;
+    if (tier === 'balanced') return this.isTablet ? 0.9 : 0.55;
+    return 0.0;
   }
 
   setQualityMode(mode) {
@@ -169,11 +187,12 @@ export class Engine {
     if (this.progress) this.progress.set('graphicsQuality', valid);
 
     const tier = this.getEffectiveQualityTier();
+    const useSoftShadows = tier === 'high' || (tier === 'balanced' && this.isTablet);
     this.renderer.shadowMap.enabled = tier !== 'lite';
-    this.renderer.shadowMap.type = tier === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    this.renderer.shadowMap.type = useSoftShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     if (this.dirLight) {
       this.dirLight.castShadow = tier !== 'lite';
-      const sz = tier === 'high' ? 1024 : 512;
+      const sz = useSoftShadows ? 1024 : 512;
       if (this.dirLight.shadow.mapSize.width !== sz) {
         this.dirLight.shadow.mapSize.set(sz, sz);
         if (this.dirLight.shadow.map) {
@@ -181,6 +200,9 @@ export class Engine {
           this.dirLight.shadow.map = null;
         }
       }
+    }
+    if (this.skyUniforms?.uQuality) {
+      this.skyUniforms.uQuality.value = this.getShaderQualityLevel();
     }
     this._applyPixelRatio();
     for (const fn of this._qualityListeners) fn(tier, valid);
@@ -194,21 +216,22 @@ export class Engine {
   _applyPixelRatio() {
     const nativeDpr = window.devicePixelRatio || 1;
     const tier = this.getEffectiveQualityTier();
-    const maxCap = tier === 'high' ? 2.0 : tier === 'balanced' ? 1.5 : 1.1;
+    const maxCap = tier === 'high' ? 2.0 : tier === 'balanced' ? (this.isTablet ? 1.75 : 1.45) : 1.1;
     const dpr = Math.max(0.85, Math.min(nativeDpr, maxCap) * this._adaptiveDprScale);
     this.renderer.setPixelRatio(dpr);
   }
 
   /**
-   * Builds a tiny 1-shot procedural sky/studio PMREM reflection map so metallic & glossy
-   * materials (cruisers, badges, ice, shapes, coins, marbles) sparkle across all 33 games!
+   * Builds a 1-shot procedural studio + sky PMREM reflection cubemap (zero runtime cost!)
+   * so metallic & glossy materials (badges, gold domes, bricks, ice, coins, marbles, cars)
+   * have lush Pixar-toy specular depth across all 67 games!
    */
   _setupEnvironmentReflection() {
     try {
       const pmrem = new THREE.PMREMGenerator(this.renderer);
       const envScene = new THREE.Scene();
 
-      const skyGeo = new THREE.SphereGeometry(20, 16, 12);
+      const skyGeo = new THREE.SphereGeometry(20, 24, 16);
       const skyMat = new THREE.ShaderMaterial({
         side: THREE.BackSide,
         vertexShader: `
@@ -222,23 +245,32 @@ export class Engine {
           varying vec3 vPos;
           void main() {
             float y = vPos.y;
-            vec3 top = vec3(0.38, 0.58, 0.96);
-            vec3 horizon = vec3(0.95, 0.92, 0.85);
-            vec3 bottom = vec3(0.16, 0.22, 0.38);
-            vec3 col = y >= 0.0 ? mix(horizon, top, pow(y, 0.6)) : mix(horizon, bottom, pow(-y, 0.7));
-            // Subtle warm key light reflection lobe
-            float sun = max(dot(vPos, normalize(vec3(0.5, 0.65, 0.5))), 0.0);
-            col += vec3(1.0, 0.96, 0.82) * pow(sun, 10.0) * 0.85;
+            vec3 top = vec3(0.42, 0.66, 1.0);
+            vec3 horizon = vec3(1.0, 0.94, 0.86);
+            vec3 bottom = vec3(0.18, 0.25, 0.42);
+            float upT = smoothstep(0.0, 0.85, max(y, 0.0));
+            float downT = smoothstep(0.0, 0.75, max(-y, 0.0));
+            vec3 col = mix(horizon, top, pow(upT, 0.7));
+            col = mix(col, bottom, pow(downT, 0.75));
+            // Warm studio key softbox reflection lobe
+            float sunKey = max(dot(vPos, normalize(vec3(0.48, 0.72, 0.5))), 0.0);
+            col += vec3(1.0, 0.96, 0.82) * (pow(sunKey, 12.0) * 1.1 + pow(sunKey, 48.0) * 0.85);
+            // Cool cyan rim reflection lobe for crisp silhouette edge highlights
+            float coolRim = max(dot(vPos, normalize(vec3(-0.62, 0.35, -0.7))), 0.0);
+            col += vec3(0.45, 0.82, 1.0) * pow(coolRim, 8.0) * 0.68;
+            // Subtle warm horizon bounce band
+            float eqBand = exp(-abs(y) * 9.0);
+            col += vec3(0.95, 0.85, 0.72) * eqBand * 0.22;
             gl_FragColor = vec4(col, 1.0);
           }
         `
       });
       envScene.add(new THREE.Mesh(skyGeo, skyMat));
 
-      const rt = pmrem.fromScene(envScene, 0.04);
+      const rt = pmrem.fromScene(envScene, 0.035);
       this.scene.environment = rt.texture;
       if ('environmentIntensity' in this.scene) {
-        this.scene.environmentIntensity = 0.65;
+        this.scene.environmentIntensity = 0.84;
       }
       skyGeo.dispose();
       skyMat.dispose();
@@ -249,7 +281,8 @@ export class Engine {
   }
 
   _setupAtmosphere() {
-    // Smooth gradient shader skybox (Zenith -> Horizon -> Nadir + Aurora + Drifting Clouds + Sun/Moon Halo)
+    // Seamless C1-continuous procedural skybox:
+    // Rayleigh horizon glow + 2-layer sunlit fluffy cumulus clouds + silky Aurora curtains + solar/lunar corona
     this.skyUniforms = {
       uSkyTop: { value: this._envCurrent.skyTop.clone() },
       uSkyHorizon: { value: this._envCurrent.skyHorizon.clone() },
@@ -259,6 +292,7 @@ export class Engine {
       uSunColor: { value: this._envCurrent.sunColor.clone() },
       uSunStrength: { value: this._envCurrent.sunStrength },
       uSunDir: { value: new THREE.Vector3(-18, 18, -52).normalize() },
+      uQuality: { value: this.getShaderQualityLevel() },
       uTime: { value: 0 }
     };
 
@@ -283,48 +317,64 @@ export class Engine {
         uniform vec3 uSunColor;
         uniform float uSunStrength;
         uniform vec3 uSunDir;
+        uniform float uQuality;
         uniform float uTime;
         varying vec3 vLocalDir;
+
+        float cloudNoise(vec2 p, float t) {
+          float n = 0.0;
+          n += sin(p.x * 1.15 + t * 0.035) * cos(p.y * 1.05 - t * 0.025) * 0.52;
+          n += sin(p.x * 2.45 - p.y * 1.85 + t * 0.05) * 0.30;
+          if (uQuality > 0.4) {
+            n += cos(p.x * 4.3 + p.y * 3.6 - t * 0.07) * 0.18;
+          }
+          return n;
+        }
 
         void main() {
           vec3 dir = normalize(vLocalDir);
           float h = dir.y;
-          vec3 col;
-          if (h >= 0.0) {
-            float t = pow(clamp(h, 0.0, 1.0), 0.54);
-            col = mix(uSkyHorizon, uSkyTop, t);
-            // Warm atmospheric horizon band glow
-            float horizonGlow = exp(-h * 7.5) * 0.16;
-            col += uSkyHorizon * horizonGlow;
-          } else {
-            float b = pow(clamp(-h * 2.2, 0.0, 1.0), 0.72);
-            col = mix(uSkyHorizon, uSkyBottom, b);
+
+          // C1-continuous sky dome gradient (zero harsh horizon seam!)
+          float upMix = smoothstep(-0.04, 0.82, h);
+          float downMix = smoothstep(0.06, -0.45, h);
+          vec3 col = mix(uSkyHorizon, uSkyTop, pow(upMix, 0.62));
+          col = mix(col, uSkyBottom, pow(downMix, 0.78));
+
+          // Soft atmospheric horizon mist glow
+          float horizonBand = exp(-pow((h - 0.02) * 5.8, 2.0));
+          col += mix(uSkyHorizon, uSunColor, 0.25 * uSunStrength) * horizonBand * 0.2;
+
+          // Layered fluffy stylized storybook cumulus clouds with warm sunlit edges
+          if (h > 0.02 && h < 0.78) {
+            vec2 uv = dir.xz / (h + 0.34);
+            float nMain = cloudNoise(uv * 1.1, uTime);
+            float nRim = cloudNoise(uv * 1.1 + vec2(0.14, 0.12), uTime);
+            float cloud = smoothstep(0.16, 0.78, nMain);
+            float edgeLight = clamp((nMain - nRim) * 2.2 + 0.55, 0.0, 1.0);
+            float cloudMask = smoothstep(0.02, 0.16, h) * smoothstep(0.76, 0.24, h);
+            vec3 cloudShade = mix(uSkyHorizon * 0.82, uSkyTop * 0.75 + vec3(0.22), 0.4);
+            vec3 cloudBright = mix(vec3(1.0, 0.99, 0.95), uSunColor, 0.22 * uSunStrength);
+            vec3 cloudCol = mix(cloudShade, cloudBright, edgeLight * (0.55 + uSunStrength * 0.45));
+            col = mix(col, cloudCol, cloud * cloudMask * (0.16 + uSunStrength * 0.18));
           }
 
-          // Soft procedural drifting sky cloud wisps (fast trigonometric fbm)
-          if (h > 0.03 && h < 0.65) {
-            vec2 uv = dir.xz / (h + 0.28);
-            float c1 = sin(uv.x * 1.4 + uTime * 0.045) * cos(uv.y * 1.2 - uTime * 0.03);
-            float c2 = sin(uv.x * 2.9 - uv.y * 2.1 + uTime * 0.06) * 0.5;
-            float cloud = smoothstep(0.32, 0.95, c1 + c2);
-            float cloudMask = smoothstep(0.03, 0.16, h) * smoothstep(0.62, 0.24, h);
-            vec3 cloudCol = mix(uSkyHorizon, vec3(1.0, 0.99, 0.96), 0.42 + uSunStrength * 0.35);
-            col = mix(col, cloudCol, cloud * cloudMask * (0.14 + uSunStrength * 0.14));
+          // Silky shimmering Aurora Borealis vertical curtains
+          if (uAuroraStrength > 0.01 && h > 0.03 && h < 0.82) {
+            float curtain1 = sin(dir.x * 6.5 + dir.z * 3.8 + uTime * 0.55 + sin(dir.z * 2.5) * 1.4);
+            float curtain2 = sin(dir.z * 8.2 - dir.x * 4.6 - uTime * 0.38);
+            float ribbon = smoothstep(0.1, 0.95, (curtain1 * 0.58 + curtain2 * 0.42) * 0.5 + 0.5);
+            float verticalFade = smoothstep(0.03, 0.2, h) * exp(-(h - 0.24) * 3.4);
+            float shimmer = 0.78 + 0.22 * sin(dir.x * 16.0 - uTime * 1.3);
+            vec3 auroraTint = mix(uAuroraColor, vec3(0.75, 0.98, 1.0), ribbon * 0.35);
+            col += auroraTint * ribbon * verticalFade * shimmer * uAuroraStrength * 0.72;
           }
 
-          if (uAuroraStrength > 0.01 && h > 0.02 && h < 0.74) {
-            float band = sin(h * 11.0 - 0.8) * 0.5 + 0.5;
-            float wave = sin(dir.x * 5.0 + dir.z * 3.0 + uTime * 0.65) * 0.5
-                       + sin(dir.z * 7.0 - dir.x * 4.0 - uTime * 0.45) * 0.5;
-            float mask = smoothstep(0.02, 0.22, h) * smoothstep(0.74, 0.28, h);
-            float intensity = max(0.0, wave * 0.5 + 0.5) * band * mask * uAuroraStrength;
-            col += uAuroraColor * intensity * 0.52;
-          }
-
+          // Soft radiant sun/moon atmospheric corona
           if (uSunStrength > 0.01) {
             float sunAmt = max(dot(dir, normalize(uSunDir)), 0.0);
-            col += uSunColor * pow(sunAmt, 5.0) * 0.34 * uSunStrength;
-            col += uSunColor * pow(sunAmt, 34.0) * 0.55 * uSunStrength;
+            col += uSunColor * pow(sunAmt, 7.0) * 0.24 * uSunStrength;
+            col += mix(uSunColor, vec3(1.0), 0.45) * pow(sunAmt, 42.0) * 0.62 * uSunStrength;
           }
 
           gl_FragColor = vec4(col, 1.0);
@@ -333,7 +383,7 @@ export class Engine {
         }
       `
     });
-    this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(180, 28, 18), skyMat);
+    this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(195, 32, 22), skyMat);
     this.skyDome.renderOrder = -10;
     this.skyDome.raycast = () => {};
     this.scene.add(this.skyDome);
@@ -343,20 +393,21 @@ export class Engine {
     this.scene.add(this.hemiLight);
 
     const tier = this.getEffectiveQualityTier();
-    const shadowSize = tier === 'high' ? 1024 : 512;
+    const useCrispShadows = tier === 'high' || (tier === 'balanced' && this.isTablet);
+    const shadowSize = useCrispShadows ? 1024 : 512;
     this.dirLight = new THREE.DirectionalLight(DEFAULT_ENV.dirColor, DEFAULT_ENV.dirIntensity);
     this.dirLight.position.set(10, 18, 12);
     this.dirLight.castShadow = tier !== 'lite';
     this.dirLight.shadow.mapSize.set(shadowSize, shadowSize);
     this.dirLight.shadow.camera.near = 2;
-    this.dirLight.shadow.camera.far = 52;
-    const d = 14.5;
+    this.dirLight.shadow.camera.far = 50;
+    const d = 13.5;
     this.dirLight.shadow.camera.left = -d;
     this.dirLight.shadow.camera.right = d;
     this.dirLight.shadow.camera.top = d;
     this.dirLight.shadow.camera.bottom = -d;
-    this.dirLight.shadow.bias = -0.0007;
-    this.dirLight.shadow.normalBias = 0.02;
+    this.dirLight.shadow.bias = -0.0005;
+    this.dirLight.shadow.normalBias = 0.025;
     this.scene.add(this.dirLight);
     this.scene.add(this.dirLight.target);
 
@@ -365,43 +416,74 @@ export class Engine {
     this.rimLight.position.set(-10, 8, -12);
     this.scene.add(this.rimLight);
 
-    // Celestial moon / sun orb that tracks skybox smoothly across islands
+    // Celestial moon / sun orb with soft layered glowing corona
     const moonGroup = new THREE.Group();
-    const moonGeo = new THREE.SphereGeometry(3.4, 20, 20);
+    const moonGeo = new THREE.SphereGeometry(3.3, 24, 24);
     this.moonMat = new THREE.MeshBasicMaterial({ color: DEFAULT_ENV.moonColor, fog: false });
     const moonMesh = new THREE.Mesh(moonGeo, this.moonMat);
     moonGroup.add(moonMesh);
 
-    const haloGeo = new THREE.SphereGeometry(4.8, 20, 20);
+    const haloGeo = new THREE.SphereGeometry(4.9, 20, 20);
     this.moonHaloMat = new THREE.MeshBasicMaterial({
       color: DEFAULT_ENV.sunColor,
       transparent: true,
-      opacity: 0.22,
+      opacity: 0.24,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
       fog: false
     });
     moonGroup.add(new THREE.Mesh(haloGeo, this.moonHaloMat));
+
+    const outerHaloGeo = new THREE.SphereGeometry(7.2, 18, 18);
+    this.moonOuterHaloMat = new THREE.MeshBasicMaterial({
+      color: DEFAULT_ENV.sunColor,
+      transparent: true,
+      opacity: 0.1,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      fog: false
+    });
+    moonGroup.add(new THREE.Mesh(outerHaloGeo, this.moonOuterHaloMat));
+
     moonGroup.position.set(-18, 18, -52);
     this.scene.add(moonGroup);
     this.moonGroup = moonGroup;
 
-    // Twinkling starfield centered dynamically around viewer
-    const starCount = this.isMobile ? 160 : 260;
+    // Twinkling soft-glow 4-point starfield with pastel star hues (replaces harsh square pixels!)
+    const starCount = this.isPhone ? 150 : this.isTablet ? 210 : 280;
     const positions = new Float32Array(starCount * 3);
+    const starColors = new Float32Array(starCount * 3);
+    const starPalette = [
+      new THREE.Color(0xfffbeb),
+      new THREE.Color(0xfef08a),
+      new THREE.Color(0xe0f2fe),
+      new THREE.Color(0xe9d5ff)
+    ];
     for (let i = 0; i < starCount; i++) {
-      const r = 46 + Math.random() * 34;
+      const r = 48 + Math.random() * 34;
       const theta = Math.random() * Math.PI * 2;
-      const phi = Math.random() * Math.PI * 0.46;
+      const phi = Math.random() * Math.PI * 0.45;
       positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
       positions[i * 3 + 1] = 8 + r * Math.cos(phi);
       positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+
+      const sc = starPalette[i % starPalette.length];
+      const bright = 0.65 + Math.random() * 0.35;
+      starColors[i * 3] = sc.r * bright;
+      starColors[i * 3 + 1] = sc.g * bright;
+      starColors[i * 3 + 2] = sc.b * bright;
     }
     const starGeo = new THREE.BufferGeometry();
     starGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    starGeo.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
     this.starMat = new THREE.PointsMaterial({
-      color: 0xfef9c3,
-      size: 0.46,
+      map: getStarSpriteTexture(),
+      vertexColors: true,
+      size: 1.05,
       transparent: true,
       opacity: DEFAULT_ENV.starOpacity,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
       fog: false
     });
     this.stars = new THREE.Points(starGeo, this.starMat);
@@ -488,7 +570,11 @@ export class Engine {
 
     this.moonMat.color.copy(cur.moonColor);
     this.moonHaloMat.color.copy(cur.sunColor);
-    this.moonHaloMat.opacity = 0.16 + cur.sunStrength * 0.16;
+    this.moonHaloMat.opacity = 0.16 + cur.sunStrength * 0.18;
+    if (this.moonOuterHaloMat) {
+      this.moonOuterHaloMat.color.copy(cur.sunColor);
+      this.moonOuterHaloMat.opacity = 0.06 + cur.sunStrength * 0.1;
+    }
     this.starMat.opacity = cur.starOpacity;
     this.stars.visible = cur.starOpacity > 0.02;
     this.renderer.toneMappingExposure = cur.exposure;
@@ -951,6 +1037,9 @@ export class Engine {
       this.skyDome.position.set(skyX, 0, skyZ);
       this.stars.position.set(skyX, 0, skyZ);
       this.stars.rotation.y += dt * 0.01;
+      if (this.stars.visible) {
+        this.starMat.opacity = this._envCurrent.starOpacity * (0.86 + 0.14 * Math.sin(this.elapsed * 2.4));
+      }
       this.moonGroup.position.set(skyX - 18, 18 + Math.sin(this.elapsed * 0.5) * 0.25, skyZ - 52);
 
       // Update foreground/camera atmospheric weather veil

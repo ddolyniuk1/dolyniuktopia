@@ -1,4 +1,18 @@
 import * as THREE from 'three';
+import { getPlatformSurfaceTexture } from '../SurfaceTextures.js';
+
+let _sharedStageBaseGeo = null;
+let _sharedStageTopGeo = null;
+
+function getSharedStageGeos() {
+  if (!_sharedStageBaseGeo) {
+    _sharedStageBaseGeo = new THREE.CylinderGeometry(1.0, 1.06, 0.72, 40);
+    _sharedStageBaseGeo.userData.__shared = true;
+    _sharedStageTopGeo = new THREE.CylinderGeometry(0.965, 0.975, 0.16, 40);
+    _sharedStageTopGeo.userData.__shared = true;
+  }
+  return { baseGeo: _sharedStageBaseGeo, topGeo: _sharedStageTopGeo };
+}
 
 export const SignboardMeshes = {
   createLabelTexture(
@@ -802,18 +816,30 @@ export const SignboardMeshes = {
     return group;
   },
 
-  createStagePlatform({ radius = 8.5, topColor = 0x2e2559, rimColor = 0x4c1d95 } = {}) {
+  createStagePlatform({ radius = 8.5, topColor = 0x2e2559, rimColor = 0x4c1d95, themeStyle = 'stage' } = {}) {
     const group = new THREE.Group();
-    const baseGeo = new THREE.CylinderGeometry(radius, radius * 1.06, 0.7, 36);
-    const baseMat = new THREE.MeshStandardMaterial({ color: rimColor, roughness: 0.75 });
+    const { baseGeo, topGeo } = getSharedStageGeos();
+
+    const baseMat = new THREE.MeshStandardMaterial({
+      color: rimColor,
+      roughness: 0.56,
+      metalness: 0.14
+    });
     const base = new THREE.Mesh(baseGeo, baseMat);
+    base.scale.set(radius, 1, radius);
     base.position.y = -0.35;
     base.receiveShadow = true;
     group.add(base);
 
-    const topGeo = new THREE.CylinderGeometry(radius * 0.96, radius * 0.96, 0.14, 36);
-    const topMat = new THREE.MeshStandardMaterial({ color: topColor, roughness: 0.8 });
+    const topTex = getPlatformSurfaceTexture(themeStyle || 'stage');
+    const topMat = new THREE.MeshStandardMaterial({
+      color: topColor,
+      map: topTex,
+      roughness: 0.68,
+      metalness: 0.08
+    });
     const top = new THREE.Mesh(topGeo, topMat);
+    top.scale.set(radius, 1, radius);
     top.position.y = 0.02;
     top.receiveShadow = true;
     group.add(top);

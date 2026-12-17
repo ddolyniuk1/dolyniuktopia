@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { MeshFactory } from './MeshFactory.js';
 import { ISLAND_ATMOSPHERES, WeatherEmitter, blendAtmospheres } from './Atmospheres.js';
+import { getBridgeDeckTexture, getStationPadTexture } from './SurfaceTextures.js';
 import {
   WORLD_CURVE_UNIFORMS,
   WORLD_CURVE_GLSL_DECL,
@@ -90,13 +91,56 @@ export class HubWorld {
       bridgeDeck: new THREE.BoxGeometry(3.3, 0.24, 1.0, 1, 1, 14),
       bridgeRail: new THREE.BoxGeometry(0.14, 0.14, 1.0, 1, 1, 14),
       bridgePost: new THREE.CylinderGeometry(0.1, 0.12, 0.85, 8),
-      bridgeCap: new THREE.SphereGeometry(0.16, 8, 8),
-      stationPad: new THREE.CylinderGeometry(1.3, 1.48, 0.26, 20),
+      bridgeCap: new THREE.SphereGeometry(0.17, 10, 8),
+      stationPad: new THREE.CylinderGeometry(1.32, 1.5, 0.26, 24),
       stationHit: new THREE.CylinderGeometry(1.5, 1.5, 3.0, 10),
       npcHit: new THREE.CylinderGeometry(0.95, 0.95, 2.2, 10),
       stripeSmall: new THREE.BoxGeometry(3.1, 0.04, 0.35),
-      stripeRainbow: new THREE.BoxGeometry(3.0, 0.045, 0.55)
+      stripeRainbow: new THREE.BoxGeometry(3.0, 0.045, 0.55),
+      islandUnderside: new THREE.ConeGeometry(0.95, 2.6, 14),
+      islandRing: new THREE.RingGeometry(0.885, 0.945, 48),
+      islandFoam: new THREE.RingGeometry(1.02, 1.34, 48)
     };
+    this._stationPadTex = getStationPadTexture();
+    this._foamUniforms = {
+      uTime: { value: 0 },
+      uFoamColor: { value: new THREE.Color(0xe0f2fe) },
+      uCurveFocus: WORLD_CURVE_UNIFORMS.uCurveFocus,
+      uCurveStrength: WORLD_CURVE_UNIFORMS.uCurveStrength
+    };
+    this._foamMat = new THREE.ShaderMaterial({
+      uniforms: this._foamUniforms,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      vertexShader: `
+        ${WORLD_CURVE_GLSL_DECL}
+        varying vec2 vLocalPos;
+        void main() {
+          vLocalPos = position.xy;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          wp.y -= calcWorldCurveDrop(wp.xyz);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform vec3 uFoamColor;
+        varying vec2 vLocalPos;
+        void main() {
+          float r = length(vLocalPos);
+          float t = clamp((r - 1.02) / 0.32, 0.0, 1.0);
+          float ang = atan(vLocalPos.y, vLocalPos.x);
+          float wobble = sin(ang * 12.0 + uTime * 1.4) * 0.055 + cos(ang * 19.0 - uTime * 1.8) * 0.035;
+          float wave1 = sin((t + wobble) * 14.0 - uTime * 2.5) * 0.5 + 0.5;
+          float innerCrest = smoothstep(0.34, 0.0, t + wobble * 0.45);
+          float rippleRing = smoothstep(0.64, 0.94, wave1) * (1.0 - t) * smoothstep(0.0, 0.16, t);
+          float alpha = clamp((innerCrest * 0.62 + rippleRing * 0.45) * (1.0 - smoothstep(0.72, 1.0, t)), 0.0, 0.74);
+          if (alpha < 0.02) discard;
+          gl_FragColor = vec4(uFoamColor, alpha);
+        }
+      `
+    });
     // Material with visible=false skips WebGL draw calls completely while preserving Mesh.raycast()!
     this._invisibleHitMat = new THREE.MeshBasicMaterial({ visible: false });
     this._cullStats = {
@@ -135,25 +179,34 @@ export class HubWorld {
     this._hydrationQueue = [];
     this._hydrationTimer = null;
 
-    // Animated shimmering ocean shader under the archipelago with Animal Crossing rolling-horizon curve
+    // Animated stylized sparkling ocean shader (caustic wave lattice + Fresnel sky reflection + solar glint)
     this.seaUniforms = {
       uSeaColor: { value: new THREE.Color(0x0f172a) },
       uSeaEmissive: { value: new THREE.Color(0x1e1b4b) },
       uFogColor: { value: new THREE.Color(0x251d59) },
+      uSkyHorizon: { value: new THREE.Color(0x2e236c) },
       uSunColor: { value: new THREE.Color(0xfef08a) },
+      uQuality: { value: engine.getShaderQualityLevel ? engine.getShaderQualityLevel() : 1.0 },
       uTime: { value: 0 },
       uCurveFocus: WORLD_CURVE_UNIFORMS.uCurveFocus,
       uCurveStrength: WORLD_CURVE_UNIFORMS.uCurveStrength
     };
+    if (engine.onQualityChange) {
+      engine.onQualityChange(() => {
+        this.seaUniforms.uQuality.value = engine.getShaderQualityLevel ? engine.getShaderQualityLevel() : 1.0;
+      });
+    }
     this.seaMat = new THREE.ShaderMaterial({
       uniforms: this.seaUniforms,
       vertexShader: `
         ${WORLD_CURVE_GLSL_DECL}
         varying vec3 vWorldPos;
+        varying vec3 vCurvedPos;
         void main() {
           vec4 wp = modelMatrix * vec4(position, 1.0);
           vWorldPos = wp.xyz;
           wp.y -= calcWorldCurveDrop(wp.xyz);
+          vCurvedPos = wp.xyz;
           gl_Position = projectionMatrix * viewMatrix * wp;
         }
       `,
@@ -161,27 +214,54 @@ export class HubWorld {
         uniform vec3 uSeaColor;
         uniform vec3 uSeaEmissive;
         uniform vec3 uFogColor;
+        uniform vec3 uSkyHorizon;
         uniform vec3 uSunColor;
+        uniform float uQuality;
         uniform float uTime;
         varying vec3 vWorldPos;
+        varying vec3 vCurvedPos;
 
         void main() {
           vec2 p = vWorldPos.xz;
-          float w1 = sin(p.x * 0.18 + uTime * 0.65) * cos(p.y * 0.16 - uTime * 0.5);
-          float w2 = sin((p.x - p.y) * 0.28 - uTime * 0.85) * 0.45;
-          float wave = (w1 + w2) * 0.5 + 0.5;
+          float t = uTime;
 
-          vec3 base = mix(uSeaColor, uSeaEmissive * 1.2 + uSeaColor * 0.55, wave * 0.52);
+          // Multi-directional stylized ocean swells
+          float s1 = sin(p.x * 0.22 + p.y * 0.14 + t * 0.72);
+          float s2 = cos(p.x * 0.15 - p.y * 0.24 - t * 0.58);
+          float swell = (s1 + s2) * 0.25 + 0.5;
 
-          // Gentle serene shimmer highlights (calm & non-distracting)
-          float glint = pow(clamp(sin(p.x * 0.5 + uTime * 1.0) * cos(p.y * 0.48 - uTime * 0.85), 0.0, 1.0), 12.0);
-          float crest = smoothstep(0.8, 0.98, wave) * 0.14;
-          base += uSunColor * (glint * 0.16 + crest * 0.18);
+          // Deep-to-shallow rich marine color blend
+          vec3 deepCol = uSeaColor * 0.78;
+          vec3 midCol = mix(uSeaColor, uSeaEmissive * 1.35 + vec3(0.03, 0.09, 0.14), 0.58);
+          vec3 base = mix(deepCol, midCol, swell);
 
-          // Soft distance fade into sky horizon fog
+          // Delicate stylized Wind-Waker / crystal ocean caustic lattice (fast dual interference)
+          if (uQuality > 0.2) {
+            vec2 q1 = p * 0.62 + vec2(t * 0.26, -t * 0.2);
+            vec2 q2 = p * 0.54 + vec2(-t * 0.22, t * 0.28);
+            float c1 = abs(sin(q1.x + sin(q1.y * 1.15)) + cos(q1.y + cos(q1.x * 1.1)));
+            float c2 = abs(sin(q2.x - cos(q2.y * 1.25)) + cos(q2.y + sin(q2.x * 1.15)));
+            float caustic = smoothstep(0.28, 0.03, min(c1, c2));
+            float nearFade = exp(-length(p - cameraPosition.xz) * 0.019);
+            vec3 causticCol = mix(uSkyHorizon, vec3(0.84, 0.97, 1.0), 0.45);
+            base += causticCol * caustic * (0.1 + 0.07 * uQuality) * nearFade;
+          }
+
+          // Grazing-angle Fresnel sky reflection + subtle sparkling wave crests
+          vec3 V = normalize(cameraPosition - vCurvedPos);
+          float fresnel = pow(1.0 - clamp(V.y, 0.0, 1.0), 3.0);
+          base = mix(base, mix(uSkyHorizon, uFogColor, 0.35), fresnel * 0.46);
+
+          float glintA = sin(p.x * 0.92 + p.y * 0.44 + t * 1.35) * cos(p.y * 0.88 - p.x * 0.35 - t * 1.1);
+          float sparkle = pow(clamp(glintA, 0.0, 1.0), 14.0);
+          float crest = smoothstep(0.84, 0.98, swell) * 0.14;
+          base += mix(uSunColor, vec3(1.0), 0.45) * (sparkle * 0.26 + crest * 0.16);
+
+          // Seamless radial distance blend into sky horizon fog (hides outer ocean edge cleanly!)
           float dist = length(vWorldPos.xz - cameraPosition.xz);
-          float fogFactor = 1.0 - exp(-pow(dist * 0.0115, 2.0));
-          vec3 finalCol = mix(base, uFogColor, clamp(fogFactor, 0.0, 0.96));
+          float fogFactor = 1.0 - exp(-pow(dist * 0.0112, 2.0));
+          float edgeFade = smoothstep(95.0, 148.0, dist);
+          vec3 finalCol = mix(base, uFogColor, clamp(max(fogFactor, edgeFade), 0.0, 0.98));
 
           gl_FragColor = vec4(finalCol, 1.0);
           #include <tonemapping_fragment>
@@ -190,7 +270,7 @@ export class HubWorld {
       `
     });
     // Tessellated ocean plane so the water bends smoothly over the Animal Crossing curved horizon!
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(260, 260, 64, 64), this.seaMat);
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(320, 320, 72, 72), this.seaMat);
     sea.rotation.x = -Math.PI / 2;
     sea.position.y = -0.62;
     sea.frustumCulled = false;
@@ -406,36 +486,47 @@ export class HubWorld {
       const platform = MeshFactory.createStagePlatform({
         radius: island.radius,
         topColor: def.topColor,
-        rimColor: def.rimColor
+        rimColor: def.rimColor,
+        themeStyle: def.id
       });
       island.group.add(platform);
 
-      // Tapered floating-island underside so islands feel rich & sculptural over the shimmering sea
+      // Tapered floating-island underside (shared pooled geometry scaled per island!)
       const underside = new THREE.Mesh(
-        new THREE.ConeGeometry(island.radius * 0.95, 2.6, 12),
+        this._sharedGeos.islandUnderside,
         new THREE.MeshStandardMaterial({
           color: def.rimColor,
-          roughness: 0.82,
-          metalness: 0.08,
+          roughness: 0.78,
+          metalness: 0.1,
           flatShading: true
         })
       );
+      underside.scale.set(island.radius, 1, island.radius);
       underside.rotation.x = Math.PI;
       underside.position.y = -1.95;
       island.group.add(underside);
 
       const ring = new THREE.Mesh(
-        new THREE.RingGeometry(island.radius * 0.88, island.radius * 0.94, 44),
+        this._sharedGeos.islandRing,
         new THREE.MeshBasicMaterial({
           color: def.accent,
           side: THREE.DoubleSide,
           transparent: true,
-          opacity: 0.48
+          opacity: 0.52
         })
       );
+      ring.scale.set(island.radius, island.radius, 1);
       ring.rotation.x = -Math.PI / 2;
       ring.position.y = 0.11;
       island.group.add(ring);
+
+      // Animated frothy shoreline seafoam ring around the waterline of every island!
+      const foam = new THREE.Mesh(this._sharedGeos.islandFoam, this._foamMat);
+      foam.scale.set(island.radius, island.radius, 1);
+      foam.rotation.x = -Math.PI / 2;
+      foam.position.y = -0.57;
+      foam.raycast = () => {};
+      island.group.add(foam);
 
       this.walkableGroup.add(island.group);
       island.pendingMetas = byIsland.get(def.id) || [];
@@ -529,10 +620,13 @@ export class HubWorld {
       const pad = new THREE.Mesh(
         this._sharedGeos.stationPad,
         new THREE.MeshStandardMaterial({
-          color: 0x1e293b,
+          color: 0x334155,
+          map: this._stationPadTex,
           emissive: padColor,
-          emissiveIntensity: 0.28,
-          roughness: 0.45
+          emissiveMap: this._stationPadTex,
+          emissiveIntensity: 0.5,
+          metalness: 0.28,
+          roughness: 0.34
         })
       );
       pad.position.y = 0.13;
@@ -666,20 +760,34 @@ export class HubWorld {
     bridgeGroup.position.set(midX, 0, midZ);
     bridgeGroup.rotation.y = yaw;
 
+    const deckTexKind =
+      theme === 'jungle' || theme === 'minecraft' || theme === 'christmas' || theme === 'spooky' || theme === 'clubhouse'
+        ? 'wood'
+        : theme === 'avatar' || theme === 'hanukkah' || theme === 'twilight' || theme === 'winter'
+        ? 'stone'
+        : theme === 'arcade' || theme === 'circuit' || theme === 'physics'
+        ? 'neon'
+        : 'asphalt';
     const deck = new THREE.Mesh(
       this._sharedGeos.bridgeDeck,
-      new THREE.MeshStandardMaterial({ color: pal.deck, roughness: 0.65 })
+      new THREE.MeshStandardMaterial({
+        color: pal.deck,
+        map: getBridgeDeckTexture(deckTexKind),
+        roughness: deckTexKind === 'neon' ? 0.38 : 0.62,
+        metalness: deckTexKind === 'neon' ? 0.25 : 0.08
+      })
     );
     deck.scale.set(1, 1, spanLen);
     deck.position.y = -0.02;
     deck.receiveShadow = true;
     bridgeGroup.add(deck);
 
-    const railMat = new THREE.MeshStandardMaterial({ color: pal.rail, roughness: 0.45 });
+    const railMat = new THREE.MeshStandardMaterial({ color: pal.rail, roughness: 0.36, metalness: 0.22 });
     const postMat = new THREE.MeshStandardMaterial({
       color: pal.post,
       emissive: pal.post,
-      emissiveIntensity: 0.4
+      emissiveIntensity: 0.85,
+      roughness: 0.2
     });
 
     // Batch both rails into 1 InstancedMesh & all 6 posts + 6 caps into 2 InstancedMeshes!
@@ -847,12 +955,14 @@ export class HubWorld {
 
     if (!this.targetRing) {
       this.targetRing = new THREE.Mesh(
-        new THREE.RingGeometry(1.55, 1.9, 32),
+        new THREE.RingGeometry(1.52, 1.94, 36),
         new THREE.MeshBasicMaterial({
           color: 0xfde047,
           side: THREE.DoubleSide,
           transparent: true,
-          opacity: 0.88
+          opacity: 0.9,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending
         })
       );
       this.targetRing.rotation.x = -Math.PI / 2;
@@ -1641,6 +1751,7 @@ export class HubWorld {
         this.seaUniforms.uSeaColor.value.copy(this.engine._envCurrent.seaColor);
         this.seaUniforms.uSeaEmissive.value.copy(this.engine._envCurrent.seaEmissive);
         this.seaUniforms.uFogColor.value.copy(this.engine._envCurrent.fogColor);
+        this.seaUniforms.uSkyHorizon.value.copy(this.engine._envCurrent.skyHorizon);
         this.seaUniforms.uSunColor.value.copy(this.engine._envCurrent.sunColor);
       }
       return;
@@ -1667,6 +1778,7 @@ export class HubWorld {
       this.seaUniforms.uSeaColor.value.copy(this.engine._envCurrent.seaColor);
       this.seaUniforms.uSeaEmissive.value.copy(this.engine._envCurrent.seaEmissive);
       this.seaUniforms.uFogColor.value.copy(this.engine._envCurrent.fogColor);
+      this.seaUniforms.uSkyHorizon.value.copy(this.engine._envCurrent.skyHorizon);
       this.seaUniforms.uSunColor.value.copy(this.engine._envCurrent.sunColor);
     }
   }
@@ -1845,13 +1957,16 @@ export class HubWorld {
     WORLD_CURVE_UNIFORMS.uCurveFocus.value.set(this.playerPos.x, 0, this.playerPos.z);
     WORLD_CURVE_UNIFORMS.uCurveStrength.value = this.engine.worldCurveEnabled ? 1.0 : 0.0;
     if (this.sea) {
-      const snap = 260 / 64;
+      const snap = 320 / 72;
       this.sea.position.x = Math.round(this.playerPos.x / snap) * snap;
       this.sea.position.z = Math.round(this.playerPos.z / snap) * snap;
     }
 
     if (this.seaUniforms) {
       this.seaUniforms.uTime.value = elapsed;
+    }
+    if (this._foamUniforms) {
+      this._foamUniforms.uTime.value = elapsed;
     }
 
     this._updateAtmosphere(false);
